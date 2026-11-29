@@ -135,7 +135,6 @@ func (d *Domains) put(sub, target string, replace bool) error {
 	maps.Copy(m, cur)
 	m[sub] = target
 	d.list.Store(&m)
-	logs.DebugLog("subdomain %s -> %s", sub, target)
 
 	return nil
 }

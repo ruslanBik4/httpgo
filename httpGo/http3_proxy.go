@@ -8,9 +8,7 @@
 package httpGo
 
 import (
-	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -81,17 +79,10 @@ func NewHTTP3Proxy(
 		resp.Header.Set("X-Httpgo-Transport", "h3-proxy")
 		return nil
 	}
-	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		if errors.Is(err, context.Canceled) ||
-			errors.Is(r.Context().Err(), context.Canceled) {
-			// Client has already gone away; no response can usefully be sent.
-			logs.DebugLog("HTTP/3 client cancelled request: %s %s",
-				r.Method, r.URL.String())
-			return
-		}
-		logs.ErrorLog(err)
-		http.Error(w, "fasthttp upstream unavailable:"+err.Error(), http.StatusBadGateway)
-	}
+	// ErrorHandler, stream aborts and logging with request details are set
+	// up by InstrumentH3Proxy (see h3proxy_instrument.go): client cancels go
+	// to DebugLog, upstream failures to ErrorLog + 502.
+	h3Handler := InstrumentH3Proxy(proxy)
 
 	h3TLS.MinVersion = tls.VersionTLS13 // HTTP/3 requirement
 
@@ -101,7 +92,7 @@ func NewHTTP3Proxy(
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r.Header.Set("X-Forwarded-Proto", "https")
 			r.Header.Set("X-Forwarded-HTTP-Version", "3")
-			proxy.ServeHTTP(w, r)
+			h3Handler.ServeHTTP(w, r)
 		}),
 	}, nil
 }

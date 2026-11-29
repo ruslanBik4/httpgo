@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023-2025. Author: Ruslan Bikchentaev. All rights reserved.
+ * Copyright (c) 2023-2026. Author: Ruslan Bikchentaev. All rights reserved.
  * Use of this source code is governed by a BSD-style
  * license that can be found in the LICENSE file.
  * Перший приватний програміст.
@@ -66,7 +66,6 @@ const (
 func GetGraphSVG(ctx *fasthttp.RequestCtx, buf *bytes.Buffer, opts *d2svg.RenderOpts) (any, error) {
 	graph, cfg, err := d2compiler.Compile("", buf, &d2compiler.CompileOptions{UTF16Pos: true})
 	if err != nil {
-		logs.ErrorLog(err)
 		return nil, err
 	}
 
