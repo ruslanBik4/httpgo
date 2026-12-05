@@ -9,6 +9,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	netMail "net/mail"
 	"os"
 	"path/filepath"
@@ -24,12 +25,44 @@ type mailService struct {
 	name    string
 	status  string
 	out     chan any
-	mConfig struct {
-		Server   string `yaml:"smtp-server"`
-		Email    string `yaml:"email"`
-		Password string `yaml:"password"`
-		Port     int    `yaml:"port"`
+	mConfig mailConfig
+}
+
+// mailConfig - SMTP settings. Password may be omitted in the file and supplied via MAIL_PASSWORD.
+type mailConfig struct {
+	Server   string `yaml:"smtp-server"`
+	Email    string `yaml:"email"`
+	Password string `yaml:"password"`
+	Port     int    `yaml:"port"`
+}
+
+// MAIL_PASSWORD_ENV - environment variable that overrides password from config file
+const MAIL_PASSWORD_ENV = "MAIL_PASSWORD"
+
+// load reads config from fileName; MAIL_PASSWORD env var takes precedence over the file.
+func (c *mailConfig) load(fileName string) error {
+	b, err := os.ReadFile(fileName)
+	if err != nil {
+		return errors.Wrap(err, "open file "+fileName)
 	}
+
+	if err := yaml.Unmarshal(b, c); err != nil {
+		return errors.Wrap(err, "unmarshal "+fileName)
+	}
+
+	if pass, ok := os.LookupEnv(MAIL_PASSWORD_ENV); ok && pass != "" {
+		c.Password = pass
+	}
+	if c.Password == "" {
+		return errors.Errorf("mail password is empty: set %s or 'password' in %s", MAIL_PASSWORD_ENV, fileName)
+	}
+
+	return nil
+}
+
+// String masks password so the config is safe to print or log.
+func (c mailConfig) String() string {
+	return fmt.Sprintf("{Server:%s Email:%s Port:%d Password:***}", c.Server, c.Email, c.Port)
 }
 
 // Mail - тип данных для письма
@@ -43,7 +76,7 @@ type Mail struct {
 }
 
 var (
-	mailServ *mailService = &mailService{name: "mail", out: make(chan any)}
+	mailServ *mailService = &mailService{name: "mail", out: make(chan any, 1)}
 )
 
 // PATH_FLAG - сиситемая константа - флаг пути к файлам конфигурации.
@@ -60,20 +93,13 @@ func (mailServ *mailService) Init(ctx context.Context) error {
 	mailServ.status = STATUS_PREPARING
 	cfg, ok := ctx.Value("cfg_path").(string)
 	if !ok {
-		cfg = "../cfg/mail.yml"
+		cfg = "cfg/mail.yml" // relative to -path (project root)
 	}
 
 	fileName := filepath.Join(mailServ.getStaticFilePath(), cfg)
-	b, err := os.ReadFile(fileName)
-	if err != nil {
+	if err := mailServ.mConfig.load(fileName); err != nil {
 		mailServ.status = STATUS_ERROR
-
-		return errors.Wrap(err, "open file "+fileName)
-	}
-
-	if err := yaml.Unmarshal(b, &mailServ.mConfig); err != nil {
-		mailServ.status = STATUS_ERROR
-		return errors.Wrap(err, "Unmarshal "+string(b))
+		return err
 	}
 
 	mailServ.status = STATUS_READY
@@ -140,7 +166,7 @@ func (mailServ *mailService) Status() string {
 func (mailServ *mailService) getStaticFilePath() string {
 
 	for key, val := range os.Args {
-		if val == PATH_FLAG {
+		if val == PATH_FLAG && key+1 < len(os.Args) {
 			return os.Args[key+1]
 		}
 	}
@@ -154,8 +180,15 @@ func (mailServ *mailService) getMailStruct(messages ...any) (*Mail, error) {
 	currentMail := new(Mail)
 	for _, message := range messages {
 		switch mess := message.(type) {
+		case nil:
+			return nil, &ErrServiceNotEnoughParameter{Name: "mail"}
 		case Mail:
 			currentMail = &mess
+		case *Mail:
+			if mess == nil {
+				return nil, &ErrServiceNotEnoughParameter{Name: "mail"}
+			}
+			currentMail = mess
 		default:
 			return nil, &ErrServiceNotCorrectParamType{
 				Name: mailServ.name,

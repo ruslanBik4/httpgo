@@ -34,7 +34,9 @@ func ExampLeSendEmail(from, to string) {
 }
 
 func TestExampLeSendEmail(t *testing.T) {
-	InitServices(context.TODO(), "mail")
+	// tests run from services/, so point to the config one level up
+	ctx := context.WithValue(context.TODO(), "cfg_path", "../cfg/mail.yml")
+	InitServices(ctx, "mail")
 	out, _ := Connect("mail", nil)
 	select {
 	case <-out:
@@ -49,6 +51,11 @@ func TestExampLeSendEmail(t *testing.T) {
 			"simple",
 			"ruslan@gmail.com",
 			"gomc.official@gmail.com",
+		},
+		{
+			"simple",
+			"ruslan@gmail.com",
+			"vladi130330@ukr.net",
 		},
 	}
 	for _, tt := range tests {
