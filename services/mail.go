@@ -23,6 +23,7 @@ import (
 type mailService struct {
 	name    string
 	status  string
+	out     chan any
 	mConfig struct {
 		Server   string `yaml:"smtp-server"`
 		Email    string `yaml:"email"`
@@ -42,7 +43,7 @@ type Mail struct {
 }
 
 var (
-	mailServ *mailService = &mailService{name: "mail"}
+	mailServ *mailService = &mailService{name: "mail", out: make(chan any)}
 )
 
 // PATH_FLAG - сиситемая константа - флаг пути к файлам конфигурации.
@@ -54,27 +55,12 @@ const TYPE_PLAIN_TEXT = "text/plain"
 // TYPE_HTML - тип отправляемого сообщения - "HTML"
 const TYPE_HTML = "text/html"
 
-// ExampLeSendEmail  - пример отправки сообщения
-func ExampLeSendEmail() {
-
-	mail := Mail{
-		From:        "ruslan@gmail.com",
-		To:          "sizov.mykhailo@gmail.com",
-		Body:        "you shall no pass!",
-		Subject:     "massage subject text",
-		ContentType: TYPE_PLAIN_TEXT, // TYPE_PLAIN_TEXT || TYPE_HTML
-	}
-	if err := Send(context.TODO(), "mail", mail); err != nil {
-		logs.ErrorLog(err, mail)
-	}
-}
-
 func (mailServ *mailService) Init(ctx context.Context) error {
 
 	mailServ.status = STATUS_PREPARING
 	cfg, ok := ctx.Value("cfg_path").(string)
 	if !ok {
-		cfg = "config/mail.yml"
+		cfg = "../cfg/mail.yml"
 	}
 
 	fileName := filepath.Join(mailServ.getStaticFilePath(), cfg)
@@ -91,6 +77,7 @@ func (mailServ *mailService) Init(ctx context.Context) error {
 	}
 
 	mailServ.status = STATUS_READY
+	mailServ.out <- "ready"
 
 	return nil
 }
@@ -125,7 +112,7 @@ func (mailServ *mailService) SendMail(ctx context.Context, mail *Mail) error {
 	d := mailServ.getDialer()
 	// Send the email to Bob, Cora and Dan.
 	if err := d.DialAndSend(m); err != nil {
-		logs.ErrorLog(err)
+		logs.ErrorLog(err, mailServ.mConfig)
 		return err
 	}
 	return nil
@@ -138,7 +125,7 @@ func (mailServ *mailService) Get(ctx context.Context, messages ...any) (response
 }
 func (mailServ *mailService) Connect(in <-chan any) (out chan any, err error) {
 
-	return nil, nil
+	return mailServ.out, nil
 }
 func (mailServ *mailService) Close(out chan<- any) error {
 

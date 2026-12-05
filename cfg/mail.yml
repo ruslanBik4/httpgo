@@ -1,4 +1,0 @@
-smtp-server: smtp.gmail.com
-email: qa82ru@gmail.com
-password: luzantester2
-port: 465 #-- SMTP port

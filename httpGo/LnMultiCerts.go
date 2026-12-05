@@ -107,6 +107,8 @@ type certMaps struct {
 	byWildcard map[string]*tls.Certificate
 	// warned: hosts served by a parent certificate that does not cover them (logged once)
 	warned sync.Map
+	// quiet: a periodic reload (reloadEvery) - only renewed certificates are logged
+	quiet bool
 }
 
 // newCertMaps creates a cache reading from baseDirs (none/empty -> ResolveCertDirs default).
@@ -182,7 +184,9 @@ func (m *certMaps) loadCertificates() error {
 		}
 		if cert, ok := m.certMap[target]; ok {
 			m.certMap[alias] = cert
-			logs.StatusLog("[CERT] %s uses certificate of %s", alias, target)
+			if !m.quiet {
+				logs.StatusLog("[CERT] %s uses certificate of %s", alias, target)
+			}
 		}
 	}
 
@@ -240,7 +244,9 @@ func (m *certMaps) loadDir(baseDir string, symLinks map[string]string) error {
 
 		m.certMap[name] = &cert
 		m.loadOrder = append(m.loadOrder, name)
-		logs.StatusLog("[CERT] Loaded certificate for %s from %s", e.Name(), baseDir)
+		if !m.quiet {
+			logs.StatusLog("[CERT] Loaded certificate for %s from %s", e.Name(), baseDir)
+		}
 	}
 	return nil
 }
@@ -249,16 +255,36 @@ func (m *certMaps) loadDir(baseDir string, symLinks map[string]string) error {
 // it loads: a failed read (a certificate being renewed) keeps the old ones
 func (m *certMaps) reload() error {
 	fresh := newCertMaps(m.baseDirs...)
+	fresh.quiet = true
 	if err := fresh.loadCertificates(); err != nil {
 		return err
 	}
 	m.certMutex.Lock()
+	changed := len(fresh.certMap) != len(m.certMap)
+	for _, name := range fresh.loadOrder {
+		c, old := fresh.certMap[name], m.certMap[name]
+		switch {
+		case old == nil:
+			changed = true
+			logs.StatusLog("[CERT] Loaded new certificate for %s", name)
+		case c.Leaf != nil && !sameCert(old, c):
+			changed = true
+			logs.StatusLog("[CERT] Renewed certificate for %s, valid until %s", name, c.Leaf.NotAfter.Format(time.DateOnly))
+		}
+	}
 	m.certMap, m.fallback, m.loadOrder = fresh.certMap, fresh.fallback, fresh.loadOrder
 	m.bySAN, m.byWildcard = fresh.bySAN, fresh.byWildcard
 	m.certMutex.Unlock()
-	// warn again about the certificates read now
-	m.warned.Clear()
+	// warn again only about certificates that changed: the same ones were warned about
+	if changed {
+		m.warned.Clear()
+	}
 	return nil
+}
+
+// sameCert: both are the same certificate (by its serial number)
+func sameCert(a, b *tls.Certificate) bool {
+	return a != nil && b != nil && a.Leaf != nil && b.Leaf != nil && a.Leaf.SerialNumber.Cmp(b.Leaf.SerialNumber) == 0
 }
 
 // reloadEvery reads the certificates again every period (0 - never)

@@ -41,3 +41,4 @@ node_modules
 
 /last_test.log
 /.sshignore
+cfg/mail.yml
