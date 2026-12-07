@@ -26,6 +26,10 @@ func RunRedirectNoSecure(cfg *CfgHttp) *fasthttp.Server {
 	}
 	s := &fasthttp.Server{
 		Handler: func(ctx *fasthttp.RequestCtx) {
+			// the HTTP-01 check of Let's Encrypt (autocert.go)
+			if autoCertChallenge(ctx) {
+				return
+			}
 			uri := ctx.Request.URI()
 			uri.SetScheme("https")
 			if h := bytes.Split(uri.Host(), []byte(":")); len(h) > 1 {

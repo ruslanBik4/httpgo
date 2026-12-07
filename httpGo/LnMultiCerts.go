@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/valyala/fasthttp/reuseport"
+	"golang.org/x/crypto/acme"
 
 	"github.com/ruslanBik4/httpgo/services"
 	"github.com/ruslanBik4/logs"
@@ -406,6 +407,15 @@ func (m *certMaps) warnNotCovered(host, parent string, cert *tls.Certificate) {
 	if cert.Leaf == nil || cert.Leaf.VerifyHostname(host) == nil {
 		return
 	}
+	// Not a site to fix: a name deeper than a child of parent (www.shop.gomc.dev -
+	// *.gomc.dev would not cover it either) or, with the certificates of
+	// Let's Encrypt on, a child that is not allowed one. Such names come from
+	// scanners: they read the new certificates in the Certificate Transparency
+	// logs and try www.<name> at once. Not kept in warned: random names would grow it.
+	if parentDomain(host) != parent || autoCertOn.Load() != nil {
+		logs.DebugLog("[CERT] %s is not a site of this server (a scanner, an old link?): it gets the certificate of %s", host, parent)
+		return
+	}
 	if _, loaded := m.warned.LoadOrStore(host, true); !loaded {
 		logs.ErrorLog(errors.New("certificate is not valid for the subdomain"),
 			"[CERT] %s uses certificate of %s %v: add *.%s into it", host, parent, cert.Leaf.DNSNames, parent)
@@ -413,9 +423,32 @@ func (m *certMaps) warnNotCovered(host, parent string, cert *tls.Certificate) {
 }
 
 func (m *certMaps) getCertificate(chi *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	host := strings.TrimSuffix(strings.ToLower(chi.ServerName), ".")
+
+	// 1. a certificate of the name itself (files of the directories)
+	m.certMutex.RLock()
+	cert, own := m.certMap[host]
+	if !own {
+		cert, own = m.bySAN[host]
+	}
+	m.certMutex.RUnlock()
+	if own {
+		return cert, nil
+	}
+
+	// 2. a name allowed for Let's Encrypt (autocert.go) - outside the lock:
+	// the first certificate of a name takes seconds
+	if cert, err := autoCertificate(chi, host); cert != nil || err != nil {
+		if err != nil {
+			logs.ErrorLog(err, "[CERT] Let's Encrypt for %q", host)
+		} else {
+			return cert, nil
+		}
+	}
+
+	// 3. a wildcard, the parent directory, the fallback
 	m.certMutex.RLock()
 	defer m.certMutex.RUnlock()
-	host := strings.TrimSuffix(strings.ToLower(chi.ServerName), ".")
 	if cert := m.lookup(host); cert != nil {
 		return cert, nil
 	}
@@ -466,8 +499,9 @@ func GetTSLListener(secure bool, fPort string, certDirs ...string) net.Listener 
 		tlsListener.certMaps.reloadEvery(certReload())
 		tlsListener.tlsCfg = &tls.Config{
 			GetCertificate: tlsListener.certMaps.getCertificate,
-			NextProtos:     []string{"h2", "http/1.1"},
-			MinVersion:     tls.VersionTLS12,
+			// acme-tls/1: the checks of Let's Encrypt (autocert.go)
+			NextProtos: []string{"h2", "http/1.1", acme.ALPNProto},
+			MinVersion: tls.VersionTLS12,
 		}
 
 		tlsListener.Listener = tls.NewListener(ln, tlsListener.tlsCfg)
