@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2024. Author: Ruslan Bikchentaev. All rights reserved.
+ * Copyright (c) 2022-2026. Author: Ruslan Bikchentaev. All rights reserved.
  * Use of this source code is governed by a BSD-style
  * license that can be found in the LICENSE file.
  * Перший приватний програміст.
@@ -50,12 +50,11 @@ func NewSwaggerObject(props any, name string) SwaggerParam {
 func NewSwaggerArray(desc string, props ...any) SwaggerParam {
 	items := make([]spec.Items, len(props))
 	for i, prop := range props {
-		items[i] = spec.Items{SimpleSchema: spec.SimpleSchema{
+		items[i] = spec.Items{
 			Default: prop,
-		},
 		}
 	}
-	logs.StatusLog(items)
+	logs.DebugLog(items)
 
 	return map[string]any{
 		"description": desc,
