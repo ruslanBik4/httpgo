@@ -206,6 +206,11 @@ func NewHttpgo(cfg *CfgHttp, listener net.Listener, apis *Apis) *HttpGo {
 	apis.Ctx.AddValue(AppStore, store)
 	// add cfg refresh routers, ignore errors
 	apisRoute := createAdminRoutes(cfg)
+	// social sign-in (/oauth/*, see social.go) - forbidden until a project
+	// puts its *auth.SocialAuth into CtxApis
+	for path, route := range socialRoutes() {
+		apisRoute[path] = route
+	}
 
 	_ = apis.AddRoutes(apisRoute)
 

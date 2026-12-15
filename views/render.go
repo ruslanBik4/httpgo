@@ -19,6 +19,7 @@ import (
 	"github.com/valyala/fasthttp"
 
 	"github.com/ruslanBik4/gotools"
+	"github.com/ruslanBik4/httpgo/auth"
 	"github.com/ruslanBik4/httpgo/views/templates/forms"
 	"github.com/ruslanBik4/httpgo/views/templates/json"
 	"github.com/ruslanBik4/httpgo/views/templates/layouts"
@@ -53,17 +54,37 @@ func RenderAnyPage(ctx *fasthttp.RequestCtx, content string) error {
 	return RenderTemplate(ctx, "index", p)
 }
 
-// RenderSignForm show form for authorization user
+// RenderSignForm show form for authorization user: passkey and the social
+// sign-in providers of the project (auth.SocialAuthKey), no password
 func RenderSignForm(ctx *fasthttp.RequestCtx, email string) {
 
-	signForm := &forms.SignForm{Email: email, Password: "Enter password that was sending on email"}
+	signForm := &forms.SignForm{Email: email, Social: socialButtons(ctx)}
 	RenderHTMLPage(ctx, signForm.WriteSignForm)
 }
 
-// RenderSignUpForm show form registration user
+// RenderSignUpForm show form registration user - the same modal as
+// RenderSignForm, opened on its "Реєстрація" (sign-up) tab
 func RenderSignUpForm(ctx *fasthttp.RequestCtx, placeholder string) {
 
-	_ = RenderAnyPage(ctx, new(forms.SignForm).SignUpForm())
+	signForm := &forms.SignForm{Register: true, Social: socialButtons(ctx)}
+	RenderHTMLPage(ctx, signForm.WriteSignForm)
+}
+
+// socialButtons - the providers of the *auth.SocialAuth a project put into
+// its CtxApis; none when social sign-in isn't configured
+func socialButtons(ctx *fasthttp.RequestCtx) []forms.SocialButton {
+	s, _ := ctx.UserValue(auth.SocialAuthKey).(*auth.SocialAuth)
+	providers := s.Providers()
+	if len(providers) == 0 {
+		return nil
+	}
+
+	buttons := make([]forms.SocialButton, len(providers))
+	for i, p := range providers {
+		buttons[i] = forms.SocialButton{Name: p.Name, Title: p.Title}
+	}
+
+	return buttons
 }
 
 // RenderAnotherSignUpForm  - new form for registration

@@ -994,7 +994,7 @@ function logOut(elem) {
             return false;
         }
         if (!isPasskeySupported()) {
-            showFormNotice(thisForm, 'Passkeys are not supported in this browser - use your password.', true);
+            showFormNotice(thisForm, 'Passkeys are not supported in this browser - sign in with Google, Apple, GitHub or Meta.', true);
             return false;
         }
 
@@ -1018,7 +1018,7 @@ function logOut(elem) {
                 // the passkey IS saved - only the sign-in right after it failed
                 showFormNotice(thisForm, `Passkey created, but signing in with it did not finish${why}. Click "Sign in with passkey" to sign in.`);
             } else {
-                showFormNotice(thisForm, `Passkey was cancelled or failed${why}. You can use your password instead.`, true);
+                showFormNotice(thisForm, `Passkey was cancelled or failed${why}. Try again or sign in with another account.`, true);
             }
             return false;
         } finally {
