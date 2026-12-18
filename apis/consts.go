@@ -87,7 +87,9 @@ const (
 
 	ServerVersion = "version of server httpgo"
 	Database      = "DB"
-	AppStore      = ApisValues("store")
+	// DbChangesKey is the key of *DbChanges (caches of tables) in CtxApis
+	DbChangesKey = "DbChanges"
+	AppStore     = ApisValues("store")
 )
 
 const testRouteSuffix = "_test"

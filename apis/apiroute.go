@@ -584,11 +584,9 @@ func (route *ApiRoute) CheckAndRun(ctx *fasthttp.RequestCtx, fncAuth auth.FncAut
 		}
 	}
 
-	if p := route.PreCache; p != nil {
-		if gotools.BytesToString(ctx.Request.Header.Peek("Cache-Control")) == "no-cache" {
-			logs.StatusLog("no cache detected!")
-			//return nil, false
-		}
+	// "Cache-Control: no-cache" asks for a fresh result: the cache is skipped
+	if p := route.PreCache; p != nil &&
+		!bytes.Contains(ctx.Request.Header.Peek(fasthttp.HeaderCacheControl), []byte("no-cache")) {
 		// we have result on cache
 		if res, ok := p.Equal(ctx); ok {
 			return res, nil
