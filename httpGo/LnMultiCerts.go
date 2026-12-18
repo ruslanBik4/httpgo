@@ -110,6 +110,9 @@ type certMaps struct {
 	warned sync.Map
 	// quiet: a periodic reload (reloadEvery) - only renewed certificates are logged
 	quiet bool
+	// autoFiles: the certificates of the cache of autocert of gate (autocert_files.go),
+	// for the httpgo of a project in a container
+	autoFiles *autoCertFiles
 }
 
 // newCertMaps creates a cache reading from baseDirs (none/empty -> ResolveCertDirs default).
@@ -120,6 +123,7 @@ func newCertMaps(baseDirs ...string) *certMaps {
 
 		bySAN:      make(map[string]*tls.Certificate),
 		byWildcard: make(map[string]*tls.Certificate),
+		autoFiles:  newAutoCertFiles(),
 	}
 }
 
@@ -442,6 +446,14 @@ func (m *certMaps) getCertificate(chi *tls.ClientHelloInfo) (*tls.Certificate, e
 		if err != nil {
 			logs.ErrorLog(err, "[CERT] Let's Encrypt for %q", host)
 		} else {
+			return cert, nil
+		}
+	}
+
+	// 2b. not gate: the certificate gate got for the name, read from its cache
+	// of autocert (a project in a container on its own port)
+	if autoCertOn.Load() == nil {
+		if cert := m.autoFiles.get(host); cert != nil {
 			return cert, nil
 		}
 	}

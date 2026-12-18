@@ -20,6 +20,9 @@ package httpGo
 //     once at a time, after a failure not again for autoCertRetry; meanwhile
 //     the handshake gets the next certificate (3.) and never waits for
 //     Let's Encrypt. Then it is kept in the cache and renewed by autocert;
+//     In the httpgo of a project in a container (no EnableAutoCert) - the
+//     certificate gate got for the name, read from the mounted cache
+//     (autocert_files.go): the project answers on its own port with it too;
 //  3. a wildcard, the parent directory, the fallback - as before.
 //
 // Let's Encrypt checks the name on this server: by TLS-ALPN-01 on the TLS
@@ -86,7 +89,7 @@ func (a *autoCert) obtain(host string) {
 		}
 		start := time.Now()
 		// the cache first (a quick read), else Let's Encrypt (seconds .. a minute)
-		if _, err := a.m.GetCertificate(&tls.ClientHelloInfo{ServerName: host}); err != nil {
+		if _, err := a.m.GetCertificate(browserHello(host)); err != nil {
 			a.failed.Store(host, time.Now())
 			logs.ErrorLog(err, "[CERT] the certificate of %s from Let's Encrypt (next try in %v)", host, autoCertRetry)
 			return
@@ -95,6 +98,21 @@ func (a *autoCert) obtain(host string) {
 		a.ready.Store(host, true)
 		logs.StatusLog("[CERT] %s: the certificate of Let's Encrypt is ready (%v)", host, time.Since(start).Round(time.Millisecond))
 	}()
+}
+
+// browserHello is the ClientHelloInfo of a browser of today for host.
+// autocert picks the key of the certificate by it: from an empty one (no
+// ECDSA in it) it made an RSA certificate ("<host>+rsa" in the cache), which
+// browsers do not use - the first visitor's handshake asked Let's Encrypt for
+// the ECDSA one again, waiting for it (and spending the limit of the domain).
+func browserHello(host string) *tls.ClientHelloInfo {
+	return &tls.ClientHelloInfo{
+		ServerName:        host,
+		SignatureSchemes:  []tls.SignatureScheme{tls.ECDSAWithP256AndSHA256},
+		SupportedCurves:   []tls.CurveID{tls.X25519, tls.CurveP256},
+		CipherSuites:      []uint16{tls.TLS_AES_128_GCM_SHA256, tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		SupportedVersions: []uint16{tls.VersionTLS13, tls.VersionTLS12},
+	}
 }
 
 var autoCertOn atomic.Pointer[autoCert]

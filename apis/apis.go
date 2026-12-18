@@ -208,14 +208,14 @@ func (a *Apis) renderError(ctx *fasthttp.RequestCtx, err error, resp any) {
 			return
 
 		case ErrNotFoundPage:
-			logs.ErrorLog(err,
-				"404 host=%q uri=%q h3=%q",
+			// not an error of the server: mostly bots probing for leaked files
+			// (/.env, /credentials.json.old ...) - only in the debug log
+			ctx.NotFound()
+			logs.DebugLog("404 host=%q uri=%q h3=%q",
 				ctx.Host(),
 				ctx.RequestURI(),
 				ctx.Request.Header.Peek("X-Forwarded-HTTP-Version"),
 			)
-			ctx.NotFound()
-			logs.DebugLog("Not Found Page %+v", ctx.Request.String())
 			return
 
 		default:
