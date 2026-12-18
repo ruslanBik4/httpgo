@@ -97,6 +97,7 @@ func (a *autoCert) obtain(host string) {
 		a.failed.Delete(host)
 		a.ready.Store(host, true)
 		logs.StatusLog("[CERT] %s: the certificate of Let's Encrypt is ready (%v)", host, time.Since(start).Round(time.Millisecond))
+		notifyAutoCertReady(host)
 	}()
 }
 
@@ -117,6 +118,40 @@ func browserHello(host string) *tls.ClientHelloInfo {
 
 var autoCertOn atomic.Pointer[autoCert]
 
+// AutoCertCacheDir is the folder of the cache of autocert: $HTTPGO_AUTOCERT_DIR
+// or DefaultAutoCertDir. A certificate of a name is the file <name> there
+// (the key and the chain in PEM).
+func AutoCertCacheDir() string {
+	if dir := strings.TrimSpace(os.Getenv(AutoCertDirEnv)); dir != "" {
+		return dir
+	}
+	return DefaultAutoCertDir
+}
+
+var (
+	readyHooksMu sync.RWMutex
+	readyHooks   []func(host string)
+)
+
+// OnAutoCertReady registers hook, called (in the background) when the
+// certificate of a name is ready in the cache: e.g. to copy it into the folder
+// of the app of that name. Renewals of autocert do not call it: they rewrite
+// the file of the cache in its own time.
+func OnAutoCertReady(hook func(host string)) {
+	readyHooksMu.Lock()
+	defer readyHooksMu.Unlock()
+	readyHooks = append(readyHooks, hook)
+}
+
+func notifyAutoCertReady(host string) {
+	readyHooksMu.RLock()
+	hooks := readyHooks
+	readyHooksMu.RUnlock()
+	for _, hook := range hooks {
+		hook(host)
+	}
+}
+
 // EnableAutoCert turns the certificates of Let's Encrypt on: a name for which
 // allow returns true gets a certificate of its own on its first TLS handshake.
 // allow is called for every such handshake: keep it fast. Only names that
@@ -126,10 +161,7 @@ func EnableAutoCert(allow func(host string) bool) error {
 	if allow == nil {
 		return errors.New("EnableAutoCert: no policy of the names")
 	}
-	dir := strings.TrimSpace(os.Getenv(AutoCertDirEnv))
-	if dir == "" {
-		dir = DefaultAutoCertDir
-	}
+	dir := AutoCertCacheDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return errors.Wrap(err, "the cache of the certificates")
 	}

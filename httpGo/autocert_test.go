@@ -124,6 +124,10 @@ func TestAutoCertPrefetchECDSA(t *testing.T) {
 	a.m.Client = &acme.Client{DirectoryURL: "http://127.0.0.1:1/directory"}
 	writeAutoCertCache(t, dir, "toools.gomc.dev", false)
 
+	readyHost := make(chan string, 1)
+	OnAutoCertReady(func(host string) { readyHost <- host })
+	defer func() { readyHooks = nil }()
+
 	PrefetchAutoCert("toools.gomc.dev")
 	for i := 0; i < 100; i++ {
 		if _, busy := a.pending.Load("toools.gomc.dev"); !busy {
@@ -133,6 +137,14 @@ func TestAutoCertPrefetchECDSA(t *testing.T) {
 	}
 	if _, ok := a.ready.Load("toools.gomc.dev"); !ok {
 		t.Fatal("the ECDSA certificate in the cache is not found by the prefetch")
+	}
+	select {
+	case host := <-readyHost:
+		if host != "toools.gomc.dev" {
+			t.Errorf("OnAutoCertReady got %q", host)
+		}
+	case <-time.After(time.Second):
+		t.Error("OnAutoCertReady is not called")
 	}
 
 	// a browser (ECDSA) gets it at once

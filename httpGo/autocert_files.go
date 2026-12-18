@@ -24,10 +24,13 @@ import (
 var autoCertFilesCheck = time.Minute
 
 // autoCertFiles serves the certificates that another httpgo (gate with
-// EnableAutoCert) keeps in its cache of autocert ($HTTPGO_AUTOCERT_DIR,
-// /etc/ssl/autocert): a project in a container answers on its own port
-// (portyanki.gomc.dev:44139) with the certificate gate got for its name.
-// The cache is only read here: gate makes and renews the certificates.
+// EnableAutoCert) got from Let's Encrypt, in the format of the cache of
+// autocert, from $HTTPGO_AUTOCERT_DIR (/etc/ssl/autocert): a project in a
+// container answers on its own port (portyanki.gomc.dev:44139) with the
+// certificate gate got for its name. Gate copies only that one file into the
+// folder of the project (gozaurus fabric/project_certs.go) - never its whole
+// cache with the key of the account and the certificates of the others.
+// The files are only read here: gate makes and renews the certificates.
 //
 // A file of the cache is named by its host and holds the key and the chain;
 // "<host>+rsa" (RSA), "acme_account+key" and the tokens are not used.
@@ -44,11 +47,7 @@ type autoCertFile struct {
 }
 
 func newAutoCertFiles() *autoCertFiles {
-	dir := strings.TrimSpace(os.Getenv(AutoCertDirEnv))
-	if dir == "" {
-		dir = DefaultAutoCertDir
-	}
-	return &autoCertFiles{dir: dir, certs: make(map[string]*autoCertFile)}
+	return &autoCertFiles{dir: AutoCertCacheDir(), certs: make(map[string]*autoCertFile)}
 }
 
 // get returns the certificate of host from the cache, nil - there is none
