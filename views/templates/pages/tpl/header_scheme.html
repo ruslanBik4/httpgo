@@ -1,0 +1,22 @@
+<!--
+  ~ Copyright (c) 2026. Author: Ruslan Bikchentaev. All rights reserved.
+  ~ Use of this source code is governed by a BSD-style
+  ~ license that can be found in the LICENSE file.
+  ~ Перший приватний програміст.
+  -->
+
+<script>
+	/* the color scheme and the accent chosen in the header (HeaderBar in app.js) are set
+	   before the page is drawn: no flash of the other colors */
+	(function (root) {
+		try {
+			var scheme = localStorage.getItem('hdr-scheme'), accent = localStorage.getItem('hdr-accent');
+			if (scheme === 'dark' || scheme === 'light') root.setAttribute('data-scheme', scheme);
+			if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
+				root.setAttribute('data-accent', '');
+				root.style.setProperty('--user-accent', accent);
+			}
+		} catch (e) {
+		}
+	})(document.documentElement);
+</script>

@@ -47,6 +47,7 @@ type IndexPageBody struct {
 	FooterMenu   layouts.Menu
 	HeadHTML     *layouts.HeadHTMLPage
 	OwnerMenu    *layouts.MenuOwnerBody
+	// Title is the name of the site in the logo of the header ("" - the icon only)
 	Title        string
 	Route        string
 	Attr         string
@@ -59,24 +60,41 @@ func (body *IndexPageBody) StreamContentWrite(w *quicktemplate.Writer) {
 	body.ContentWrite(w.W())
 }
 
-//line index.qtpl:34
+//line index.qtpl:35
 func (body *IndexPageBody) StreamIndexHTML(qw422016 *qt422016.Writer) {
-//line index.qtpl:34
+//line index.qtpl:35
 	qw422016.N().S(`
 `)
-//line index.qtpl:35
+//line index.qtpl:36
 	body.HeadHTML.StreamHeadHTML(qw422016)
-//line index.qtpl:35
+//line index.qtpl:36
 	qw422016.N().S(`
 <body `)
-//line index.qtpl:36
+//line index.qtpl:37
 	qw422016.E().S(body.Attr)
-//line index.qtpl:36
+//line index.qtpl:37
 	qw422016.N().S(` hx-boost="true" hx-target='#content' hx-indicator=".progress">
 `)
-//line index.qtpl:37
-	layouts.StreamHeaderSearchHTML(qw422016, body.TopMenu, body.SearchPanel)
-//line index.qtpl:37
+//line index.qtpl:38
+	qw422016.N().S(`<script>
+	/* the color scheme and the accent chosen in the header (HeaderBar in app.js) are set
+	   before the page is drawn: no flash of the other colors */
+	(function (root) {
+		try {
+			var scheme = localStorage.getItem('hdr-scheme'), accent = localStorage.getItem('hdr-accent');
+			if (scheme === 'dark' || scheme === 'light') root.setAttribute('data-scheme', scheme);
+			if (accent && /^#[0-9a-f]{6}$/i.test(accent)) {
+				root.setAttribute('data-accent', '');
+				root.style.setProperty('--user-accent', accent);
+			}
+		} catch (e) {
+		}
+	})(document.documentElement);
+</script>
+`)
+//line index.qtpl:39
+	layouts.StreamHeaderBarHTML(qw422016, body.Title, body.TopMenu, body.SearchPanel)
+//line index.qtpl:39
 	qw422016.N().S(`
 <breadcrumbs id="breadcrumbs" separator="›" aria-label="breadcrumb">
   <ol class="breadcrumb"></ol>
@@ -88,19 +106,30 @@ func (body *IndexPageBody) StreamIndexHTML(qw422016 *qt422016.Writer) {
 	<div id="container-fluid">
 	        <aside class="sidebar-section">
 `)
-//line index.qtpl:47
-	qw422016.N().S(`<button type="button" class="catalog-toggle" aria-controls="catalog_pane" aria-expanded="false" aria-label="Catalog" title="Catalog">
-    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"/></svg>
-    <span class="catalog-toggle-label">Catalog</span>
+//line index.qtpl:49
+	qw422016.N().S(`<!--
+  ~ Copyright (c) 2026. Author: Ruslan Bikchentaev. All rights reserved.
+  ~ Use of this source code is governed by a BSD-style
+  ~ license that can be found in the LICENSE file.
+  ~ Перший приватний програміст.
+  -->
+
+<button aria-controls="catalog_pane" aria-expanded="false" aria-label="Catalog" class="catalog-toggle" title="Catalog"
+        type="button">
+	<svg aria-hidden="true" fill="currentColor" height="20" viewBox="0 0 16 16" width="20">
+		<path d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5m0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5"
+		      fill-rule="evenodd"/>
+	</svg>
+	<span class="catalog-toggle-label">Catalog</span>
 </button>
 `)
-//line index.qtpl:47
+//line index.qtpl:49
 	qw422016.N().S(`	            <div id="catalog_pane"  class="well sidebar-nav">
 	                <div id="catalog_sidebar" class="sidebar"></div>
 	                `)
-//line index.qtpl:50
+//line index.qtpl:52
 	body.Catalog.StreamRenderMenu(qw422016, "left-mnu-list", "left-mnu-item")
-//line index.qtpl:50
+//line index.qtpl:52
 	qw422016.N().S(`
 	            </div>
 	        </aside>
@@ -108,72 +137,72 @@ func (body *IndexPageBody) StreamIndexHTML(qw422016 *qt422016.Writer) {
 	        </div>
 	        <div class="content-section">
 		        <div id="content" `)
-//line index.qtpl:56
+//line index.qtpl:58
 	if body.Route > "" {
-//line index.qtpl:56
+//line index.qtpl:58
 		qw422016.N().S(`hx-get="`)
-//line index.qtpl:56
+//line index.qtpl:58
 		qw422016.N().S(body.Route)
-//line index.qtpl:56
+//line index.qtpl:58
 		qw422016.N().S(`" hx-trigger="load once"`)
-//line index.qtpl:56
+//line index.qtpl:58
 	}
-//line index.qtpl:56
+//line index.qtpl:58
 	qw422016.N().S(`>
 `)
-//line index.qtpl:57
+//line index.qtpl:59
 	if body.ContentWrite != nil {
-//line index.qtpl:57
+//line index.qtpl:59
 		body.StreamContentWrite(qw422016)
-//line index.qtpl:57
+//line index.qtpl:59
 		qw422016.N().S(`
 `)
-//line index.qtpl:58
+//line index.qtpl:60
 	} else {
-//line index.qtpl:58
+//line index.qtpl:60
 		qw422016.E().S(body.Content)
-//line index.qtpl:58
+//line index.qtpl:60
 		qw422016.N().S(`
 `)
-//line index.qtpl:59
+//line index.qtpl:61
 	}
-//line index.qtpl:59
+//line index.qtpl:61
 	qw422016.N().S(`</div>
 	        </div>
 	</div>
 </main>
 `)
-//line index.qtpl:63
+//line index.qtpl:65
 	layouts.StreamFooterHTML(qw422016, body.FooterMenu)
-//line index.qtpl:63
+//line index.qtpl:65
 	qw422016.N().S(`
 </body>
 `)
-//line index.qtpl:65
+//line index.qtpl:67
 }
 
-//line index.qtpl:65
+//line index.qtpl:67
 func (body *IndexPageBody) WriteIndexHTML(qq422016 qtio422016.Writer) {
-//line index.qtpl:65
+//line index.qtpl:67
 	qw422016 := qt422016.AcquireWriter(qq422016)
-//line index.qtpl:65
+//line index.qtpl:67
 	body.StreamIndexHTML(qw422016)
-//line index.qtpl:65
+//line index.qtpl:67
 	qt422016.ReleaseWriter(qw422016)
-//line index.qtpl:65
+//line index.qtpl:67
 }
 
-//line index.qtpl:65
+//line index.qtpl:67
 func (body *IndexPageBody) IndexHTML() string {
-//line index.qtpl:65
+//line index.qtpl:67
 	qb422016 := qt422016.AcquireByteBuffer()
-//line index.qtpl:65
+//line index.qtpl:67
 	body.WriteIndexHTML(qb422016)
-//line index.qtpl:65
+//line index.qtpl:67
 	qs422016 := string(qb422016.B)
-//line index.qtpl:65
+//line index.qtpl:67
 	qt422016.ReleaseByteBuffer(qb422016)
-//line index.qtpl:65
+//line index.qtpl:67
 	return qs422016
-//line index.qtpl:65
+//line index.qtpl:67
 }

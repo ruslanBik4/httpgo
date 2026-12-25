@@ -27,3 +27,115 @@
 {% endstripspace %}
 {% endcollapsespace %}
 {% endfunc %}
+
+{% comment %}
+RenderTopMenu is RenderMenu of the header (HeaderBarHTML): an item has its icon
+(ItemMenu.Icon) before the label. An item with a submenu or its own Content opens
+a panel .hdr-sub (HeaderBar in app.js: hover, click, keyboard): an item without a link
+("" or "#") is the button of its panel, an item with a link keeps it and gets the
+small caret button beside it.
+{% endcomment %}
+{% func (menu Menu) RenderTopMenu(classMenu, classLi string) %}
+{% collapsespace %}
+{% stripspace %}
+{%- if len(menu) > 0 -%}
+<ul class="{%s classMenu %}">
+    {%- for i, item := range menu -%}
+    {%- code hasSub := item.HasSub() -%}
+        <li{%- if item.Name > "" -%}{% space %}id="{%s= item.Name %}_{%s classLi %}"{%- endif -%}{% space %}class="{%s classLi %} {%s item.Class %}{%- if hasSub -%}{% space %}has-sub{%- endif -%}">
+        {%- if hasSub && item.NoLink() -%}
+            <button type="button" class="mnu-link mnu-toggle" aria-expanded="false" aria-controls="hdr-sub-{%d i %}"{%= item.Attrs() %}>
+                {%= item.renderIconLabel() %}
+                <span class="mnu-caret" aria-hidden="true"></span>
+            </button>
+        {%- else -%}
+            <a class="mnu-link" href="{%s= item.Link %}"{%= item.Attrs() %}>
+                {%= item.renderIconLabel() %}
+            </a>
+            {%- if hasSub -%}
+            <button type="button" class="mnu-toggle mnu-caret-btn" aria-expanded="false" aria-controls="hdr-sub-{%d i %}" aria-label="{%s item.Label %}: submenu">
+                <span class="mnu-caret" aria-hidden="true"></span>
+            </button>
+            {%- endif -%}
+        {%- endif -%}
+        {%- if hasSub -%}
+            <div class="{%s item.SubClass() %}" id="hdr-sub-{%d i %}">
+                {%- if len(item.SubMenu) > 0 -%}
+                {%= item.SubMenu.RenderSubMenu() %}
+                {%- endif -%}
+                {%s= item.Content %}
+            </div>
+        {%- endif -%}
+        </li>
+    {%- endfor -%}
+</ul>
+{%- endif -%}
+{% endstripspace %}
+{% endcollapsespace %}
+{% endfunc %}
+
+{% comment %}
+renderIconLabel: the icon (if one fits) and the label of an item of the header.
+{% endcomment %}
+{% func (item *ItemMenu) renderIconLabel() %}
+{%- if icon := item.Icon(); icon != "" -%}
+<span class="mnu-icon" aria-hidden="true">{%s= icon %}</span>
+{%- endif -%}
+<span class="mnu-label">{%s= item.Label %}</span>
+{% endfunc %}
+
+{% comment %}
+RenderSubMenu is the list of a panel of the header: the links in a column (two for a
+long list - ItemMenu.SubClass); a deeper submenu is nested under its item.
+{% endcomment %}
+{% func (menu Menu) RenderSubMenu() %}
+{% collapsespace %}
+{% stripspace %}
+<ul class="hdr-sub-list">
+    {%- for _, item := range menu -%}
+        <li class="{%s item.Class %}">
+            <a href="{%s= item.Link %}"{%= item.Attrs() %}>{%s= item.Label %}</a>
+            {%s= item.Content %}
+            {%- if len(item.SubMenu) > 0 -%}
+            {%= item.SubMenu.RenderSubMenu() %}
+            {%- endif -%}
+        </li>
+    {%- endfor -%}
+</ul>
+{% endstripspace %}
+{% endcollapsespace %}
+{% endfunc %}
+
+{% comment %}
+RenderCartButton is the cart of the header: the accent button with its icon, label
+and the counter .shop-cart-count (hidden while the cart is empty).
+{% endcomment %}
+{% func (item *ItemMenu) RenderCartButton() %}
+{% collapsespace %}
+{% stripspace %}
+<a class="hdr-cart" href="{%s= item.Link %}"{%= item.Attrs() %}>
+    {%- cat "tpl/header_cart_icon.html" -%}
+    <span class="hdr-cart-label">{%s= item.Label %}</span>
+    <span class="shop-cart-count" hidden></span>
+</a>
+{% endstripspace %}
+{% endcollapsespace %}
+{% endfunc %}
+
+{% comment %}
+Attrs are the attributes of the link of an item but href: title, onclick, target, Attr.
+{% endcomment %}
+{% func (item *ItemMenu) Attrs() %}
+{%- if item.Title > "" -%}
+{% space %}title="{%s= item.Title %}"
+{%- endif -%}
+{%- if item.OnClick > "" -%}
+{% space %}onclick="{%s= item.OnClick %}"
+{%- endif -%}
+{%- if item.Target > "" -%}
+{% space %}target="{%s= item.Target %}"
+{%- endif -%}
+{%- for name, val := range item.Attr -%}
+{% space %}{%s name %}="{%s= val %}"
+{%- endfor -%}
+{% endfunc %}

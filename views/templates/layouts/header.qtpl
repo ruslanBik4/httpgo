@@ -1,46 +1,57 @@
-{% func HeaderHTML(TopMenu Menu) %}{%= HeaderSearchHTML(TopMenu, nil) %}{% endfunc %}
+{% func HeaderHTML(TopMenu Menu) %}
+{%= HeaderBarHTML("", TopMenu, nil) %}
+{% endfunc %}
 
 {% comment %}
-HeaderSearchHTML is the header with the top menu and the search panel in ONE flowing
-row (see ".topline" / ".header-search" in styles.css): the search takes the free
-space after the menu, and wraps under it on a narrow screen. Search == nil gives
-the plain header.
+HeaderSearchHTML is the header with the top menu and the search panel
+(HeaderBarHTML without the name of the site).
 {% endcomment %}
 {% func HeaderSearchHTML(TopMenu Menu, Search *SearchPanel) %}
-<header class="main-header">
-<div class="topline">
-    <a class="home-link" href="/" title="Home" aria-label="Home"><img src="/favicon.ico" alt="" width="24" height="24"
-        onerror="this.replaceWith(Object.assign(document.createElement('i'), {className: 'bi bi-house-door'}))"></a>
-    <nav class="topline-navbar">
-        {%= TopMenu.RenderMenu("top-mnu-list navbar-nav", "top-mnu-item") %}
-    </nav>
-    {%- if Search != nil -%}
-    <div class="header-search">{%= Search.Render() %}</div>
-    {%- endif -%}
-    <div class="topline-btns">
-    <ul class="burger-list">
-    <li>
-        <span id="sUser"> </span>
-	    <ul class="dropdown">
-		    <li class="top-mnu-item before-login">
-			    <a id="bLogin" href="/show/forms/signin" class="navbar-link btn-login" title="Open auth form" hx-swap="none"  data-fancybox >
-			       <span class="glyphicon-info-sign">SignIn</span>
-			    </a>
-		    </li>
-		    <li class="top-mnu-item before-login">
-		        <a id="bSignUp" href="/show/forms/signup" class="navbar-link btn-login" title="Open registration form" hx-swap="none"  data-fancybox >
-		        <span class="glyphicon-info-sign">SignUp</span>
-		        </a>
-		    </li>
-		    <li class="top-mnu-item after-login">
-                <a href="/auth/logout" id="bLogOut" onclick="return logOut(this);">
-		            <span class="glyphicon-log-out">Logout</span>
-                </a>
-		    </li>
-	    </ul>
-    </li>
-    </ul>
-    </div>
+{%= HeaderBarHTML("", TopMenu, Search) %}
+{% endfunc %}
+
+{% comment %}
+HeaderBarHTML is the header of the site: the logo (an icon and title, the link to "/"),
+the search, the top menu with icons, the theme switcher, the cart and the user.
+The item of the menu named "cart" (or linked to .../cart) is not in the menu: it is the
+accent button with the counter (.shop-cart-count, filled by the cart of the site).
+On a phone the menu and the theme switcher are in the panel of the burger.
+The styles are "Header bar" in styles.css, the behaviour HeaderBar in app.js.
+{% endcomment %}
+{% func HeaderBarHTML(title string, TopMenu Menu, Search *SearchPanel) %}
+{%- code
+	nav, cart := TopMenu.SplitCart()
+-%}
+<header class="main-header hdr">
+<div class="hdr-bar">
+{%- cat "tpl/header_burger.html" -%}
+{%- if title > "" -%}
+<a class="hdr-logo" href="/">
+{%- else -%}
+<a aria-label="Home" class="hdr-logo" href="/" title="Home">
+{%- endif -%}
+{%- cat "tpl/header_logo_icon.html" -%}
+{%- if title > "" -%}
+<span class="hdr-logo-text">{%s title %}</span>
+{%- endif -%}
+</a>
+{%- if Search != nil -%}
+<div class="hdr-search">
+{%= Search.Render() %}
+</div>
+{%- endif -%}
+<div class="hdr-panel" id="hdr-panel">
+<nav aria-label="Main menu" class="topline-navbar hdr-nav">
+{%= nav.RenderTopMenu("top-mnu-list navbar-nav", "top-mnu-item") %}
+</nav>
+{%- cat "tpl/header_theme.html" -%}
+</div>
+<div class="hdr-actions">
+{%- if cart != nil -%}
+{%= cart.RenderCartButton() %}
+{%- endif -%}
+{%- cat "tpl/header_user.html" -%}
+</div>
 </div>
 </header>
 {% endfunc %}

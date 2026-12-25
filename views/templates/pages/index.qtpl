@@ -18,6 +18,7 @@ content of Index page
         FooterMenu   layouts.Menu
         HeadHTML     *layouts.HeadHTMLPage
         OwnerMenu    *layouts.MenuOwnerBody
+        // Title is the name of the site in the logo of the header ("" - the icon only)
         Title string
         Route string
         Attr string
@@ -34,7 +35,8 @@ func (body *IndexPageBody) StreamContentWrite(w *quicktemplate.Writer) {
 {% func (body *IndexPageBody) IndexHTML() %}
 {%= body.HeadHTML.HeadHTML() %}
 <body {%s body.Attr %} hx-boost="true" hx-target='#content' hx-indicator=".progress">
-{%= layouts.HeaderSearchHTML(body.TopMenu, body.SearchPanel) %}
+{%- cat "tpl/header_scheme.html" -%}
+{%= layouts.HeaderBarHTML(body.Title, body.TopMenu, body.SearchPanel) %}
 <breadcrumbs id="breadcrumbs" separator="›" aria-label="breadcrumb">
   <ol class="breadcrumb"></ol>
 </breadcrumbs>

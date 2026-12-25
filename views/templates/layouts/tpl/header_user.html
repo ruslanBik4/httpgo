@@ -1,0 +1,32 @@
+<!--
+  ~ Copyright (c) 2026. Author: Ruslan Bikchentaev. All rights reserved.
+  ~ Use of this source code is governed by a BSD-style
+  ~ license that can be found in the LICENSE file.
+  ~ Перший приватний програміст.
+  -->
+
+<!-- the user: sign in / sign up / log out (user.js fills #sUser with the name) -->
+<ul class="burger-list hdr-user">
+	<li>
+		<span id="sUser" tabindex="0"> </span>
+		<ul class="dropdown">
+			<li class="top-mnu-item before-login">
+				<a class="navbar-link btn-login" data-fancybox href="/show/forms/signin" hx-swap="none" id="bLogin"
+				   title="Open auth form">
+					<span class="glyphicon-info-sign">SignIn</span>
+				</a>
+			</li>
+			<li class="top-mnu-item before-login">
+				<a class="navbar-link btn-login" data-fancybox href="/show/forms/signup" hx-swap="none" id="bSignUp"
+				   title="Open registration form">
+					<span class="glyphicon-info-sign">SignUp</span>
+				</a>
+			</li>
+			<li class="top-mnu-item after-login">
+				<a href="/auth/logout" id="bLogOut" onclick="return logOut(this);">
+					<span class="glyphicon-log-out">Logout</span>
+				</a>
+			</li>
+		</ul>
+	</li>
+</ul>

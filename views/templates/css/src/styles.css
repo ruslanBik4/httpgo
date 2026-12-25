@@ -1444,3 +1444,1183 @@ form .validated-field {
         --catalog-dir: -1;
     }
 }
+
+/* ========================================================================
+   Header bar: layouts/header.qtpl (HeaderBarHTML), behaviour - HeaderBar in app.js.
+   Every color is a variable. A theme of the site (its --th-* tokens) gives them,
+   the defaults here are for a site without a theme; the light/dark switcher and the
+   accent of the header change the tokens (see "Color scheme and accent" below).
+   ======================================================================== */
+body {
+    --bg-header: var(--th-header-bg, #ffffff);
+    --text-primary: var(--th-header-text, #1f2937);
+    --text-muted: var(--th-muted, #6b7280);
+    --border-header: var(--th-header-border, #e5e7eb);
+    --input-bg: var(--th-input-bg, #f3f4f6);
+    --input-text: var(--th-input-text, #111827);
+    --input-border: var(--th-input-border, #e5e7eb);
+    --hover-bg: var(--th-header-hover-bg, rgba(15, 23, 42, .06));
+    --hover-text: var(--th-header-hover-text, var(--accent-color));
+    --accent-color: var(--th-primary, #0f766e);
+    --accent-hover: var(--th-primary-hover, #115e59);
+    --accent-contrast: var(--th-primary-contrast, #ffffff);
+    --focus-ring: var(--th-focus, rgba(15, 118, 110, .32));
+    --badge-bg: #e11d48;
+    --badge-text: #ffffff;
+    --panel-bg: var(--th-dropdown-bg, #ffffff);
+    --panel-text: var(--th-dropdown-text, #1f2937);
+    --shadow-header: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 20px -8px rgba(15, 23, 42, .12);
+    --shadow-pop: 0 16px 40px -12px rgba(15, 23, 42, .3);
+    --hdr-radius: 12px;
+}
+
+/* the page fills the window and scrolls inside #content: the header, the breadcrumbs,
+   the main part and the footer are one column, the main part takes what is left
+   (so the space of a hidden header goes to the content) */
+body:has(> header.hdr) {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+}
+
+body:has(> header.hdr) > main.content-wrap {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+}
+
+header.hdr {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    flex: 0 0 auto;
+    background: var(--bg-header);
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-header);
+    box-shadow: var(--shadow-header);
+    -webkit-backdrop-filter: saturate(160%) blur(10px);
+    backdrop-filter: saturate(160%) blur(10px);
+    /* smart sticky: the slide and the free space come together */
+    transition: transform .3s ease, margin-bottom .3s ease, box-shadow .3s ease;
+}
+
+/* Smart sticky (HeaderBar): scrolling down past the header hides it, up shows it */
+header.hdr.hdr-hidden {
+    transform: translateY(-100%);
+    margin-bottom: calc(-1 * var(--hdr-h, 64px));
+    box-shadow: none;
+}
+
+.hdr .hdr-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px 18px;
+    min-height: 64px;
+    padding: 10px clamp(12px, 2.5vw, 32px);
+    box-sizing: border-box;
+}
+
+/* ---- logo: the icon and the name of the site ---- */
+.hdr .hdr-logo {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 4px 4px;
+    border-radius: var(--hdr-radius);
+    color: var(--text-primary);
+    font-weight: 800;
+    font-size: 1.15rem;
+    letter-spacing: -.01em;
+    text-decoration: none;
+}
+
+.hdr .hdr-logo-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: var(--accent-color);
+    color: var(--accent-contrast);
+    box-shadow: 0 6px 14px -6px var(--accent-color);
+    transition: transform .25s ease, background-color .3s ease;
+}
+
+.hdr .hdr-logo:hover .hdr-logo-mark {
+    transform: rotate(-8deg) scale(1.06);
+}
+
+.hdr .hdr-logo-text {
+    max-width: 22ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---- search: a pill with the icon, the focus ring of the accent ---- */
+/* the search flows: it takes the free space of the bar between the logo and the menu
+   (never less than a usable 240px - less, and HeaderBar turns the bar compact), and in
+   use (HeaderBar: hdr-searching) it grows smoothly while the menu shows only icons */
+.hdr .hdr-search {
+    flex: 1 1 360px;
+    min-width: 240px;
+    max-width: 640px;
+    transition: flex-basis .3s ease, max-width .3s ease;
+}
+
+.hdr.hdr-searching:not(.hdr-collapsed) .hdr-search {
+    flex-basis: 720px;
+    max-width: 760px;
+}
+
+.hdr #fSearch {
+    height: 42px;
+}
+
+.hdr #fSearch input[type=search] {
+    height: 42px;
+    padding: 0 48px 0 42px;
+    line-height: 40px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--hdr-radius);
+    background: var(--input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center;
+    color: var(--input-text);
+    caret-color: var(--accent-color);
+    font-size: 15px;
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .3s ease;
+}
+
+.hdr #fSearch input[type=search]::placeholder {
+    color: var(--text-muted);
+}
+
+.hdr #fSearch input[type=search]:focus {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 4px var(--focus-ring);
+    outline: none;
+}
+
+/* the find button: the accent magnifier at the end of the field */
+.hdr #fSearch .search-find {
+    left: auto;
+    inset-inline-end: 5px;
+    top: 5px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: var(--accent-color) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat center;
+    transition: background-color .2s ease, transform .15s ease;
+}
+
+.hdr #fSearch .search-find:hover {
+    background-color: var(--accent-hover);
+    transform: scale(1.06);
+}
+
+.hdr #fSearch .search-find:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ---- the panel: the menu and the theme switcher (on a phone - under the burger) ---- */
+.hdr .hdr-panel {
+    display: flex;
+    flex: 0 0 auto; /* the menu does not shrink: the search does */
+    align-items: center;
+    gap: 10px;
+    margin-inline-start: auto;
+}
+
+.hdr .hdr-nav {
+    display: flex;
+    align-items: center;
+    height: auto;
+    margin: 0;
+}
+
+.hdr .hdr-nav .top-mnu-list {
+    display: flex;
+    flex-wrap: nowrap; /* never a column: HeaderBar sees the overflow and turns compact/collapsed */
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow: visible;
+}
+
+.hdr .hdr-nav ul.top-mnu-list > li.top-mnu-item:nth-child(n) {
+    float: none;
+    margin: 0;
+    position: relative;
+}
+
+.hdr .hdr-nav li.top-mnu-item > .mnu-link {
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--text-primary);
+    font-size: .95rem;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color .2s ease, color .2s ease, transform .15s ease;
+}
+
+.hdr .hdr-nav li.top-mnu-item > .mnu-link:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+.hdr .hdr-nav li.top-mnu-item > .mnu-link:active {
+    transform: scale(.97);
+}
+
+.hdr .hdr-nav li.top-mnu-item > .mnu-link:focus-visible,
+.hdr .hdr-logo:focus-visible,
+.hdr .hdr-cart:focus-visible,
+.hdr #sUser:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.hdr .mnu-icon {
+    display: inline-flex;
+    transition: transform .2s ease;
+}
+
+.hdr .hdr-nav li.top-mnu-item > .mnu-link:hover .mnu-icon {
+    transform: translateY(-1px) scale(1.1);
+}
+
+/* not enough room (HeaderBar: hdr-compact): the items with an icon show only it,
+   the label stays for screen readers and in the title */
+.hdr.hdr-compact .hdr-nav li.top-mnu-item > .mnu-link:has(.mnu-icon),
+.hdr.hdr-searching:not(.hdr-collapsed) .hdr-nav li.top-mnu-item > .mnu-link:has(.mnu-icon) {
+    padding: 0 11px;
+}
+
+.hdr.hdr-compact .hdr-nav li.top-mnu-item > .mnu-link:has(.mnu-icon) .mnu-label,
+.hdr.hdr-searching:not(.hdr-collapsed) .hdr-nav li.top-mnu-item > .mnu-link:has(.mnu-icon) .mnu-label,
+.hdr.hdr-compact .hdr-cart-label,
+.hdr.hdr-searching:not(.hdr-collapsed) .hdr-cart-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.hdr.hdr-compact .hdr-cart,
+.hdr.hdr-searching:not(.hdr-collapsed) .hdr-cart {
+    padding: 0 12px;
+}
+
+/* ---- icon buttons: the burger, the theme, the accent ---- */
+.hdr .hdr-icon-btn,
+.hdr .hdr-burger {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 42px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border-header);
+    border-radius: var(--hdr-radius);
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease, transform .15s ease;
+}
+
+.hdr .hdr-icon-btn:hover,
+.hdr .hdr-burger:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+    border-color: var(--border-header);
+    transform: translateY(-1px);
+}
+
+.hdr .hdr-icon-btn:active,
+.hdr .hdr-burger:active {
+    transform: scale(.95);
+}
+
+.hdr .hdr-icon-btn:focus-visible,
+.hdr .hdr-burger:focus-visible,
+.hdr .hdr-swatch:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.hdr .hdr-theme {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* the moon in a light scheme, the sun in a dark one (data-scheme-now: HeaderBar) */
+.hdr .hdr-scheme .ico-sun,
+html[data-scheme-now="dark"] .hdr .hdr-scheme .ico-moon {
+    display: none;
+}
+
+html[data-scheme-now="dark"] .hdr .hdr-scheme .ico-sun {
+    display: block;
+}
+
+.hdr .hdr-scheme svg {
+    transition: transform .4s ease;
+}
+
+.hdr .hdr-scheme:hover svg {
+    transform: rotate(-20deg);
+}
+
+.hdr .hdr-accent-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 25%, transparent);
+    transition: background-color .3s ease;
+}
+
+.hdr .hdr-accents {
+    position: absolute;
+    top: calc(100% + 10px);
+    inset-inline-end: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(4, 32px);
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border-header);
+    border-radius: 14px;
+    background: var(--panel-bg);
+    box-shadow: var(--shadow-pop);
+    animation: hdr-pop .16s ease-out;
+}
+
+.hdr .hdr-accents[hidden] {
+    display: none;
+}
+
+.hdr .hdr-swatch {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--panel-bg);
+    border-radius: 50%;
+    background: var(--sw, var(--accent-color));
+    box-shadow: 0 0 0 1px var(--border-header);
+    cursor: pointer;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.hdr .hdr-swatch:hover {
+    transform: scale(1.12);
+    background: var(--sw, var(--accent-color));
+}
+
+.hdr .hdr-swatch[aria-checked="true"] {
+    box-shadow: 0 0 0 2px var(--panel-text);
+}
+
+/* "theme colors": the colors of the theme of the site, the accent override off */
+.hdr .hdr-swatch-theme {
+    background: conic-gradient(from 45deg, var(--th-primary, #0f766e) 0 50%, var(--th-surface2, #e5e7eb) 50% 100%);
+}
+
+.hdr .hdr-swatch-theme:hover {
+    background: conic-gradient(from 45deg, var(--th-primary, #0f766e) 0 50%, var(--th-surface2, #e5e7eb) 50% 100%);
+}
+
+@keyframes hdr-pop {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(.97);
+    }
+}
+
+/* ---- actions: the cart (accent, with the counter on its corner) and the user ---- */
+.hdr .hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.hdr .hdr-cart {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 16px;
+    border-radius: var(--hdr-radius);
+    background: var(--accent-color);
+    color: var(--accent-contrast);
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+    box-shadow: 0 8px 18px -8px var(--accent-color);
+    transition: background-color .2s ease, transform .15s ease, box-shadow .2s ease;
+}
+
+.hdr .hdr-cart:hover {
+    background: var(--accent-hover);
+    color: var(--accent-contrast);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px -8px var(--accent-color);
+}
+
+.hdr .hdr-cart:active {
+    transform: scale(.97);
+}
+
+.hdr .hdr-cart .hdr-cart-icon {
+    flex: 0 0 auto;
+}
+
+.hdr .hdr-cart .shop-cart-count {
+    position: absolute;
+    top: -7px;
+    inset-inline-end: -7px;
+    box-sizing: border-box;
+    min-width: 22px;
+    height: 22px;
+    margin: 0;
+    padding: 0 6px;
+    border: 2px solid var(--bg-header);
+    border-radius: 999px;
+    background: var(--badge-bg);
+    color: var(--badge-text);
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .2);
+}
+
+.hdr .hdr-cart .shop-cart-count[hidden] {
+    display: none;
+}
+
+/* a new count pops (HeaderBar) */
+.hdr .hdr-cart .shop-cart-count.hdr-bump {
+    animation: hdr-bump .35s ease;
+}
+
+@keyframes hdr-bump {
+    40% {
+        transform: scale(1.35);
+    }
+}
+
+/* the user: the icon button with the name (user.js), its menu drops down */
+.hdr .hdr-user {
+    margin: 0;
+    overflow: visible;
+    text-align: start;
+}
+
+.hdr .hdr-user > li {
+    position: relative;
+    float: none;
+}
+
+.hdr #sUser {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 42px;
+    max-width: 14rem;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--border-header);
+    border-radius: var(--hdr-radius);
+    overflow: hidden;
+    color: var(--text-primary);
+    font-size: .9rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    transition: background-color .2s ease, color .2s ease;
+}
+
+.hdr #sUser:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+.hdr #sUser::after {
+    position: static;
+    order: -1;
+    cursor: pointer;
+}
+
+.hdr .hdr-user ul.dropdown {
+    top: calc(100% + 8px);
+    right: auto;
+    inset-inline-end: 0;
+    min-width: 180px;
+    padding: 6px;
+    border: 1px solid var(--border-header);
+    border-radius: 12px;
+    background: var(--panel-bg);
+    box-shadow: var(--shadow-pop);
+}
+
+.hdr .hdr-user ul.dropdown li {
+    float: none;
+}
+
+.hdr .hdr-user ul.dropdown li a {
+    display: block;
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 8px;
+    color: var(--panel-text);
+    text-align: start;
+}
+
+.hdr .hdr-user ul.dropdown li a:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+/* the burger: on a phone only; its three bars turn into an X when open */
+.hdr .hdr-burger {
+    display: none;
+}
+
+.hdr .hdr-burger span {
+    grid-area: 1 / 1;
+    display: block;
+    width: 18px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform .25s ease, opacity .2s ease;
+}
+
+.hdr .hdr-burger span:nth-child(1) {
+    transform: translateY(-6px);
+}
+
+.hdr .hdr-burger span:nth-child(3) {
+    transform: translateY(6px);
+}
+
+.hdr.menu-open .hdr-burger span:nth-child(1) {
+    transform: rotate(45deg);
+}
+
+.hdr.menu-open .hdr-burger span:nth-child(2) {
+    opacity: 0;
+    transform: scaleX(.2);
+}
+
+.hdr.menu-open .hdr-burger span:nth-child(3) {
+    transform: rotate(-45deg);
+}
+
+/* ---- collapsed (HeaderBar: hdr-collapsed - a phone, or the bar does not fit even with
+   icons only): the bar keeps the burger, the logo, the cart and the user; the search is
+   the second line; the menu and the theme switcher slide down from under the bar ---- */
+.hdr.hdr-collapsed .hdr-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 56px;
+    padding: 8px 12px;
+}
+
+.hdr.hdr-collapsed .hdr-burger {
+    display: inline-grid;
+}
+
+/* the logo takes what is left of the line: a long name ends with "..." */
+.hdr.hdr-collapsed .hdr-logo {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 1.05rem;
+}
+
+.hdr.hdr-collapsed .hdr-logo-text {
+    min-width: 0;
+    max-width: none;
+}
+
+.hdr.hdr-collapsed .hdr-actions {
+    order: 2;
+}
+
+.hdr.hdr-collapsed .hdr-search {
+    order: 3;
+    flex: 1 1 100%;
+    max-width: none;
+}
+
+.hdr.hdr-collapsed .hdr-cart {
+    padding: 0 12px;
+}
+
+.hdr.hdr-collapsed .hdr-cart-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.hdr.hdr-collapsed #sUser {
+    max-width: 42px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+}
+
+.hdr.hdr-collapsed #sUser::after {
+    font-size: 18px;
+}
+
+.hdr.hdr-collapsed .hdr-panel {
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    z-index: 49;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    max-height: calc(100dvh - var(--hdr-h, 112px));
+    margin: 0;
+    padding: 12px 16px 18px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border-header);
+    background: var(--panel-bg);
+    box-shadow: var(--shadow-pop);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    transition: opacity .22s ease, transform .22s ease, visibility 0s linear .22s;
+}
+
+.hdr.hdr-collapsed.menu-open .hdr-panel {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity .22s ease, transform .22s ease;
+}
+
+.hdr.hdr-collapsed .hdr-nav .top-mnu-list {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.hdr.hdr-collapsed .hdr-nav li.top-mnu-item > .mnu-link {
+    width: 100%;
+    box-sizing: border-box;
+    height: 48px;
+    justify-content: flex-start;
+    color: var(--panel-text);
+    font-size: 1rem;
+}
+
+.hdr.hdr-collapsed .hdr-theme {
+    padding-top: 12px;
+    border-top: 1px solid var(--border-header);
+}
+
+.hdr.hdr-collapsed .hdr-accents {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+}
+
+
+/* ---- submenus of the header (RenderTopMenu: li.has-sub > .hdr-sub; HeaderBar in app.js
+   opens them: hover with a mouse, click/Enter/Space on .mnu-toggle, Escape closes) ---- */
+.hdr .hdr-nav li.has-sub {
+    display: flex;
+    align-items: center;
+}
+
+/* the caret: a small chevron, turned up while the panel is open */
+.hdr .mnu-caret {
+    width: 7px;
+    height: 7px;
+    margin-inline-start: 2px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    opacity: .6;
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform .2s ease, opacity .2s ease;
+}
+
+.hdr li.sub-open .mnu-caret {
+    opacity: 1;
+    transform: translateY(1px) rotate(-135deg);
+}
+
+/* the caret button beside an item with its own link */
+.hdr .mnu-caret-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 42px;
+    margin: 0 0 0 -8px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.hdr .mnu-caret-btn:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+.hdr .mnu-caret-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.hdr .hdr-nav li.sub-open > .mnu-link {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+/* the panel: a card under its item, it fades and slides in */
+.hdr .hdr-sub {
+    position: absolute;
+    top: calc(100% + 8px);
+    inset-inline-start: 0;
+    z-index: 60;
+    box-sizing: border-box;
+    min-width: 220px;
+    max-width: min(340px, calc(100vw - 24px));
+    max-height: min(70vh, 520px);
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border-header);
+    border-radius: 14px;
+    background: var(--panel-bg);
+    color: var(--panel-text);
+    box-shadow: var(--shadow-pop);
+    text-align: start;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-6px);
+    transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s;
+}
+
+/* a bridge over the gap: the mouse goes from the item to the panel without closing it */
+.hdr .hdr-nav li.has-sub::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    height: 10px;
+}
+
+/* the closed panels (invisible, still in the layout) never widen the page: the header
+   clips what goes past its sides; an open panel stays inside (HeaderBar: sub-end) */
+header.hdr {
+    overflow-x: clip;
+}
+
+/* HeaderBar measures the bar without the panels */
+.hdr.hdr-measure .hdr-sub {
+    display: none;
+}
+
+/* the panel near the end of the screen opens to the left (HeaderBar: sub-end) */
+.hdr li.sub-end > .hdr-sub {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+}
+
+/* a long list (more than 10 links): two columns */
+.hdr .hdr-sub-wide {
+    width: min(460px, calc(100vw - 24px));
+    max-width: none;
+}
+
+.hdr .hdr-sub-wide > .hdr-sub-list {
+    columns: 2;
+    column-gap: 4px;
+}
+
+.hdr li.sub-open > .hdr-sub {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity .18s ease, transform .18s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .hdr:not(.hdr-collapsed) .hdr-nav li.has-sub:hover > .hdr-sub {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: opacity .18s ease .05s, transform .18s ease .05s;
+    }
+}
+
+/* the links of a panel - and the old lists put in by the Content of an item
+   (ul.dropdown of RenderDropdownMenu: the themes): the same rows, never the dark
+   hidden dropdown of the old menu */
+.hdr .hdr-sub ul,
+.hdr .hdr-sub ul.dropdown {
+    position: static;
+    display: block;
+    visibility: visible;
+    opacity: 1;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    list-style: none;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: start;
+    transition: none;
+}
+
+.hdr .hdr-sub li {
+    float: none;
+    width: auto;
+    margin: 0;
+    break-inside: avoid;
+}
+
+.hdr .hdr-sub li a {
+    display: block;
+    text-align: start; /* not the centered links of the old menus (ul > li a) */
+    padding: 9px 12px;
+    border-radius: 9px;
+    color: var(--panel-text);
+    font-size: .92rem;
+    font-weight: 450;
+    line-height: 1.25;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.hdr .hdr-sub li a:hover {
+    background: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+.hdr .hdr-sub li a:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--accent-color);
+}
+
+/* a deeper level: indented under its item */
+.hdr .hdr-sub li ul {
+    margin-inline-start: 12px;
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid var(--border-header);
+}
+
+/* Content and a submenu in one panel: a line between them */
+.hdr .hdr-sub > ul + ul {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-header);
+}
+
+/* in the burger panel the submenus are an accordion under their item */
+.hdr.hdr-collapsed .hdr-nav li.has-sub {
+    flex-wrap: wrap;
+}
+
+.hdr.hdr-collapsed .hdr-nav li.has-sub > .mnu-link {
+    flex: 1 1 0;
+    width: auto;
+}
+
+/* the caret of an item without a link stands at the end of the row, as the caret buttons */
+.hdr.hdr-collapsed .mnu-toggle.mnu-link .mnu-caret {
+    margin-inline: auto 18px;
+}
+
+.hdr.hdr-collapsed .mnu-caret-btn {
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    color: var(--panel-text);
+}
+
+.hdr.hdr-collapsed .hdr-nav li.has-sub::after {
+    content: none;
+}
+
+.hdr.hdr-collapsed .hdr-sub,
+.hdr.hdr-collapsed .hdr-sub-wide {
+    position: static;
+    flex: 1 1 100%;
+    display: none;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    margin: 0 0 6px;
+    padding: 4px 0 4px 12px;
+    border: 0;
+    border-inline-start: 2px solid var(--border-header);
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: none;
+}
+
+.hdr.hdr-collapsed li.sub-open > .hdr-sub {
+    display: block;
+}
+
+.hdr.hdr-collapsed .hdr-sub-wide > .hdr-sub-list {
+    columns: 1;
+}
+
+.hdr.hdr-collapsed .hdr-sub li a {
+    padding: 11px 12px;
+    font-size: .95rem;
+}
+
+/* ---- live results of the search (search_panel.qtpl: ul#search-results): a card
+   under the field, shown only while it has rows and the search is in use ---- */
+.hdr #fSearch > output:empty {
+    display: none;
+}
+
+.hdr #fSearch > #search-results {
+    top: calc(100% + 6px);
+    z-index: 60;
+    display: none;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    max-height: min(60vh, 420px);
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--border-header);
+    border-radius: 14px;
+    background: var(--panel-bg);
+    color: var(--panel-text);
+    box-shadow: var(--shadow-pop);
+    visibility: visible;
+}
+
+.hdr #fSearch:focus-within > #search-results:has(li),
+.hdr #fSearch > #search-results:has(li):hover {
+    display: flex;
+    border: 1px solid var(--border-header);
+}
+
+.hdr ul#search-results li {
+    display: flex;
+    align-items: center;
+    flex-grow: 0;
+    border-radius: 9px;
+}
+
+.hdr ul#search-results li:hover {
+    background: var(--hover-bg);
+}
+
+.hdr ul#search-results li:focus,
+.hdr ul#search-results li:focus-within {
+    background: var(--hover-bg);
+    outline: none;
+}
+
+.hdr ul#search-results .results-input {
+    flex: 1 1 auto;
+    padding: 9px 12px;
+    color: var(--panel-text);
+    font-size: .92rem;
+    cursor: pointer;
+    outline: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hdr ul#search-results .results-input:focus-visible {
+    border-radius: 9px;
+    box-shadow: inset 0 0 0 2px var(--accent-color);
+}
+
+/* no find button (no label of it): the field has no room kept for it at the end */
+.hdr #fSearch:not(:has(.search-find)) input[type=search] {
+    padding-inline-end: 16px;
+}
+
+
+/* ========================================================================
+   Color scheme and accent (HeaderBar in app.js; set before the first paint by
+   pages/tpl/header_scheme.html). They change the tokens of the theme, so the header,
+   the pages and the footer follow: html[data-scheme] - the other scheme than the
+   theme's own, html[data-accent] - the accent color the visitor chose (--user-accent).
+   --theme-primary is the primary color of the theme itself (read by HeaderBar).
+   ======================================================================== */
+html[data-scheme="dark"] body,
+html[data-scheme="dark"] body[theme] {
+    color-scheme: dark;
+    --th-bg: #0f141a;
+    --th-surface: #161c24;
+    --th-surface2: #1d2530;
+    --th-text: #e6e9ef;
+    --th-muted: #9aa4b2;
+    --th-heading: #f5f7fa;
+    --th-border: #2a3340;
+    --th-primary: color-mix(in srgb, var(--theme-primary, #14b8a6) 55%, #ffffff);
+    --th-primary-hover: color-mix(in srgb, var(--theme-primary, #14b8a6) 35%, #ffffff);
+    --th-primary-contrast: #0b0f14;
+    --th-header-bg: rgba(17, 22, 29, .92);
+    --th-header-text: #e6e9ef;
+    --th-header-hover-bg: rgba(255, 255, 255, .08);
+    --th-header-hover-text: var(--th-primary);
+    --th-header-border: #232b36;
+    --th-footer-bg: #12171e;
+    --th-footer-text: #9aa4b2;
+    --th-sidebar-bg: #12171e;
+    --th-sidebar-text: #cfd5de;
+    --th-sidebar-hover-text: var(--th-primary);
+    --th-hover-bg: rgba(255, 255, 255, .06);
+    --th-dropdown-bg: #1a212b;
+    --th-dropdown-text: #e6e9ef;
+    --th-input-bg: #0f141a;
+    --th-input-text: #e6e9ef;
+    --th-input-border: #2f3946;
+    --th-focus: color-mix(in srgb, var(--th-primary) 35%, transparent);
+    --th-img-bg: #f3f4f6;
+    --th-progress-track: #1d2530;
+    --th-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+    --th-shadow-lg: 0 16px 40px rgba(0, 0, 0, .55);
+    --shadow-header: 0 1px 0 rgba(255, 255, 255, .04), 0 10px 28px -10px rgba(0, 0, 0, .6);
+    --shadow-pop: 0 18px 44px -12px rgba(0, 0, 0, .7);
+    --bg: var(--th-bg);
+    --text: var(--th-text);
+    --link: var(--th-primary);
+    --border: var(--th-border);
+    --primary: var(--th-primary);
+    background-color: var(--th-bg);
+    color: var(--th-text);
+}
+
+html[data-scheme="light"] body,
+html[data-scheme="light"] body[theme] {
+    color-scheme: light;
+    --th-bg: #f8fafc;
+    --th-surface: #ffffff;
+    --th-surface2: #f1f5f9;
+    --th-text: #0f172a;
+    --th-muted: #64748b;
+    --th-heading: #0f172a;
+    --th-border: #e2e8f0;
+    --th-primary: color-mix(in srgb, var(--theme-primary, #0f766e) 80%, #000000);
+    --th-primary-hover: color-mix(in srgb, var(--theme-primary, #0f766e) 65%, #000000);
+    --th-primary-contrast: #ffffff;
+    --th-header-bg: rgba(255, 255, 255, .92);
+    --th-header-text: #1f2937;
+    --th-header-hover-bg: rgba(15, 23, 42, .06);
+    --th-header-hover-text: var(--th-primary);
+    --th-header-border: #e5e7eb;
+    --th-footer-bg: #f1f5f9;
+    --th-footer-text: #475569;
+    --th-sidebar-bg: #ffffff;
+    --th-sidebar-text: #334155;
+    --th-sidebar-hover-text: var(--th-primary);
+    --th-hover-bg: #f1f5f9;
+    --th-dropdown-bg: #ffffff;
+    --th-dropdown-text: #1f2937;
+    --th-input-bg: #ffffff;
+    --th-input-text: #0f172a;
+    --th-input-border: #e2e8f0;
+    --th-focus: color-mix(in srgb, var(--th-primary) 28%, transparent);
+    --th-img-bg: #f1f5f9;
+    --th-progress-track: #e2e8f0;
+    --bg: var(--th-bg);
+    --text: var(--th-text);
+    --link: var(--th-primary);
+    --border: var(--th-border);
+    --primary: var(--th-primary);
+    background-color: var(--th-bg);
+    color: var(--th-text);
+}
+
+/* the accent: white text on it in a light scheme, a lighter shade with dark text in a dark one */
+html[data-accent] body,
+html[data-accent] body[theme] {
+    --th-primary: var(--user-accent);
+    --th-primary-hover: color-mix(in srgb, var(--user-accent) 82%, #000000);
+    --th-primary-contrast: #ffffff;
+    --th-accent: var(--user-accent);
+    --th-header-hover-text: var(--user-accent);
+    --th-sidebar-hover-text: var(--user-accent);
+    --th-progress: var(--user-accent);
+    --th-focus: color-mix(in srgb, var(--user-accent) 30%, transparent);
+    --link: var(--user-accent);
+    --primary: var(--user-accent);
+}
+
+html[data-scheme="dark"][data-accent] body,
+html[data-scheme="dark"][data-accent] body[theme] {
+    --th-primary: color-mix(in srgb, var(--user-accent) 60%, #ffffff);
+    --th-primary-hover: color-mix(in srgb, var(--user-accent) 40%, #ffffff);
+    --th-primary-contrast: #0b0f14;
+    --th-header-hover-text: var(--th-primary);
+    --th-sidebar-hover-text: var(--th-primary);
+    --link: var(--th-primary);
+    --primary: var(--th-primary);
+}
+
+/* while the theme is switched the colors flow into the new ones (HeaderBar adds the class) */
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+    transition: background-color .35s ease, color .35s ease, border-color .35s ease, fill .35s ease, box-shadow .35s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header.hdr,
+    .hdr .hdr-panel,
+    .hdr .hdr-burger span,
+    .hdr .hdr-accents,
+    .hdr .hdr-cart .shop-cart-count.hdr-bump {
+        transition: none !important;
+        animation: none !important;
+    }
+}

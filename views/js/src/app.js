@@ -1870,3 +1870,411 @@ const CatalogDrawer = (function () {
         close: () => pane() && setOpen(pane(), false),
     };
 })();
+
+// HeaderBar: the header of layouts/header.qtpl (styles.css "Header bar"):
+//  - the color theme: light / dark and the accent color, kept in localStorage
+//    (pages/tpl/header_scheme.html sets them before the first paint);
+//  - the smart sticky header: it slides away while the page scrolls down and comes
+//    back as soon as it scrolls up;
+//  - the mobile panel of the burger (the menu and the theme switcher).
+// Delegated events: the header may be drawn again by htmx.
+const HeaderBar = (function () {
+    const root = document.documentElement;
+    const KEY_SCHEME = 'hdr-scheme', KEY_ACCENT = 'hdr-accent';
+    const store = {
+        get(key) {
+            try {
+                return localStorage.getItem(key) || '';
+            } catch (e) {
+                return '';
+            }
+        },
+        set(key, value) {
+            try {
+                if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+            } catch (e) {
+                // a private window: the choice lives until the page is closed
+            }
+        },
+    };
+    const header = () => document.querySelector('header.hdr');
+
+    // ---- the color theme ------------------------------------------------------
+    // The overrides (html[data-scheme], html[data-accent] in styles.css) change the
+    // tokens of the theme of the site. Its own look - the scheme (color-scheme of its
+    // tokens) and the primary color - is read with them switched off for a moment.
+    let look = {scheme: 'light', primary: ''};
+
+    function readLook() {
+        const scheme = root.getAttribute('data-scheme'), accent = root.hasAttribute('data-accent');
+        root.removeAttribute('data-scheme');
+        root.removeAttribute('data-accent');
+        const css = getComputedStyle(document.body);
+        const own = {
+            scheme: /dark/.test(css.colorScheme || css.getPropertyValue('color-scheme')) ? 'dark' : 'light',
+            primary: css.getPropertyValue('--th-primary').trim(),
+        };
+        if (scheme) root.setAttribute('data-scheme', scheme);
+        if (accent) root.setAttribute('data-accent', '');
+        return own;
+    }
+
+    // the theme changed (CustomChangeTheme, a style sheet loaded): its look again;
+    // a chosen scheme that is the theme's own is no override any more
+    function refreshLook() {
+        if (!document.body) return;
+        look = readLook();
+        if (look.primary) root.style.setProperty('--theme-primary', look.primary);
+        else root.style.removeProperty('--theme-primary');
+        if (root.getAttribute('data-scheme') === look.scheme) setScheme(look.scheme);
+        sync();
+    }
+
+    // the colors flow into the new ones (html.theme-anim in styles.css)
+    let animTimer = 0;
+
+    function animate() {
+        root.classList.add('theme-anim');
+        clearTimeout(animTimer);
+        animTimer = setTimeout(() => root.classList.remove('theme-anim'), 450);
+    }
+
+    const currentScheme = () => root.getAttribute('data-scheme') || look.scheme;
+
+    // scheme: dark or light; the theme's own scheme needs no override
+    function setScheme(scheme) {
+        const override = scheme === look.scheme ? '' : scheme;
+        if (override) root.setAttribute('data-scheme', override); else root.removeAttribute('data-scheme');
+        store.set(KEY_SCHEME, override);
+        sync();
+    }
+
+    // color: #rrggbb, "" - the colors of the theme
+    function setAccent(color) {
+        if (/^#[0-9a-f]{6}$/i.test(color)) {
+            root.setAttribute('data-accent', '');
+            root.style.setProperty('--user-accent', color);
+        } else {
+            color = '';
+            root.removeAttribute('data-accent');
+            root.style.removeProperty('--user-accent');
+        }
+        store.set(KEY_ACCENT, color);
+        sync();
+    }
+
+    // the buttons tell what they do now: the icon, aria-label, aria-pressed, the chosen swatch
+    function sync() {
+        const now = currentScheme();
+        root.setAttribute('data-scheme-now', now);
+        document.querySelectorAll('.hdr-scheme').forEach(btn => {
+            const label = now === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+            btn.setAttribute('aria-label', label);
+            btn.title = label;
+            btn.setAttribute('aria-pressed', String(now === 'dark'));
+        });
+        const accent = store.get(KEY_ACCENT).toLowerCase();
+        document.querySelectorAll('.hdr-swatch').forEach(sw => {
+            sw.setAttribute('aria-checked', String((sw.dataset.accent || '').toLowerCase() === accent));
+        });
+    }
+
+    // ---- the popover of the accents and the mobile panel -------------------------
+    function setAccents(open, focus) {
+        const h = header();
+        const pop = h && h.querySelector('.hdr-accents');
+        if (!pop) return;
+        pop.hidden = !open;
+        h.querySelectorAll('.hdr-accent-btn').forEach(b => b.setAttribute('aria-expanded', String(open)));
+        if (open && focus) {
+            (pop.querySelector('[aria-checked="true"]') || pop.querySelector('.hdr-swatch')).focus();
+        }
+    }
+
+    function setMenu(open, focus) {
+        const h = header();
+        if (!h) return;
+        h.classList.toggle('menu-open', open);
+        if (open) h.classList.remove('hdr-hidden');
+        h.querySelectorAll('.hdr-burger').forEach(b => {
+            b.setAttribute('aria-expanded', String(open));
+            b.setAttribute('aria-label', open ? 'Close the menu' : 'Menu');
+        });
+        if (open && focus) {
+            const first = h.querySelector('.hdr-panel :is(a[href], button)');
+            if (first) first.focus();
+        }
+        if (!open) setAccents(false);
+    }
+
+    // ---- submenus of the menu (RenderTopMenu: li.has-sub > .mnu-toggle + .hdr-sub) ----
+    // A mouse opens a panel by hover (styles.css); a click, Enter or Space on its toggle
+    // pins it open (sub-open), only one at a time; Escape, a click outside or a link of
+    // it closes it. In the burger panel the same toggles open an accordion.
+    function setSub(li, open, focus) {
+        const h = header();
+        if (!h) return;
+        h.querySelectorAll('.hdr-nav li.has-sub').forEach(o => {
+            const on = open && o === li;
+            if (on) place(o);
+            o.classList.toggle('sub-open', on);
+            o.querySelectorAll(':scope > .mnu-toggle').forEach(b => b.setAttribute('aria-expanded', String(on)));
+        });
+        if (open && focus && li) {
+            const first = li.querySelector('.hdr-sub a');
+            if (first) first.focus();
+        }
+    }
+
+    // a panel that would leave the screen on the right opens to the left (sub-end)
+    function place(li) {
+        const h = header();
+        li.classList.remove('sub-end');
+        if (!h || h.classList.contains('hdr-collapsed')) return;
+        const sub = li.querySelector(':scope > .hdr-sub');
+        if (sub && li.getBoundingClientRect().left + sub.offsetWidth > document.documentElement.clientWidth - 8) {
+            li.classList.add('sub-end');
+        }
+    }
+
+    document.addEventListener('mouseover', evt => {
+        const li = evt.target.closest && evt.target.closest('.hdr .hdr-nav li.has-sub');
+        if (li && !li.contains(evt.relatedTarget)) place(li);
+    });
+
+    // ---- the search in use (hdr-searching): it grows, the menu shows only icons ----
+    // It stays so while the focus is in the search (the field, its results) or the field
+    // holds text; a click elsewhere with an empty field gives the room back to the menu.
+    // the autofocus of the field on a load is not "in use": only after the visitor acts
+    let acted = false;
+    // (a click or a key in the field focused by autofocus brings no focusin: it counts too)
+    ['pointerdown', 'keydown'].forEach(type =>
+        document.addEventListener(type, evt => {
+            acted = true;
+            if (evt.target.closest && evt.target.closest('.hdr .hdr-search')) setTimeout(setSearching, 0);
+        }, {capture: true, passive: true}));
+
+    function setSearching() {
+        const h = header();
+        const box = h && h.querySelector('.hdr-search');
+        if (!box) return;
+        const inp = box.querySelector('input[type=search]');
+        const on = (acted && box.contains(document.activeElement)) || !!(inp && inp.value.trim());
+        h.classList.toggle('hdr-searching', on);
+    }
+
+    document.addEventListener('focusin', evt => {
+        if (evt.target.closest && evt.target.closest('.hdr .hdr-search')) setSearching();
+    });
+    document.addEventListener('focusout', evt => {
+        if (evt.target.closest && evt.target.closest('.hdr .hdr-search')) setTimeout(setSearching, 0);
+    });
+    document.addEventListener('input', evt => {
+        if (evt.target.closest && evt.target.closest('.hdr .hdr-search')) setSearching();
+    });
+
+    // the keyboard leaves an open panel (Tab): it closes
+    document.addEventListener('focusout', evt => {
+        const li = evt.target.closest && evt.target.closest('.hdr .hdr-nav li.sub-open');
+        if (li && evt.relatedTarget && !li.contains(evt.relatedTarget)) setSub(li, false);
+    });
+
+    document.addEventListener('click', evt => {
+        const h = header();
+        if (!h) return;
+        const t = evt.target;
+        // evt.detail === 0: Enter/Space on the button, not a pointer
+        const byKeyboard = evt.detail === 0;
+        const toggle = t.closest('.hdr .mnu-toggle');
+        if (toggle) {
+            const li = toggle.closest('li.has-sub');
+            setSub(li, !li.classList.contains('sub-open'), byKeyboard);
+            return;
+        }
+        // a link of a panel or a click outside the open item closes the panel
+        if (!t.closest('.hdr li.sub-open') || t.closest('.hdr-sub a')) setSub(null, false);
+        if (t.closest('.hdr-scheme')) {
+            animate();
+            setScheme(currentScheme() === 'dark' ? 'light' : 'dark');
+            return;
+        }
+        if (t.closest('.hdr-accent-btn')) {
+            const pop = h.querySelector('.hdr-accents');
+            setAccents(pop && pop.hidden, byKeyboard);
+            return;
+        }
+        const sw = t.closest('.hdr-swatch');
+        if (sw) {
+            animate();
+            setAccent(sw.dataset.accent || '');
+            return;
+        }
+        if (t.closest('.hdr-burger')) {
+            setMenu(!h.classList.contains('menu-open'), byKeyboard);
+            return;
+        }
+        if (!t.closest('.hdr-theme')) setAccents(false);
+        // a click outside the header, or on a link of the panel, closes the panel
+        if (h.classList.contains('menu-open') && (!h.contains(t) || t.closest('.hdr-panel a[href]'))) {
+            setMenu(false);
+        }
+    });
+
+    document.addEventListener('keydown', evt => {
+        const h = header();
+        if (!h) return;
+        if (evt.key === 'Escape') {
+            const pop = h.querySelector('.hdr-accents');
+            const sub = h.querySelector('.hdr-nav li.sub-open');
+            if (sub) {
+                setSub(sub, false);
+                const tg = sub.querySelector(':scope > .mnu-toggle');
+                if (tg) tg.focus();
+            } else if (pop && !pop.hidden) {
+                setAccents(false);
+                h.querySelector('.hdr-accent-btn').focus();
+            } else if (h.classList.contains('menu-open')) {
+                setMenu(false);
+                h.querySelector('.hdr-burger').focus();
+            }
+            return;
+        }
+        // ArrowDown on a toggle opens its panel; Up/Down move along the links of a panel
+        const tg = evt.target.closest && evt.target.closest('.hdr .mnu-toggle');
+        if (tg && evt.key === 'ArrowDown') {
+            evt.preventDefault();
+            setSub(tg.closest('li.has-sub'), true, true);
+            return;
+        }
+        const inSub = evt.target.closest && evt.target.closest('.hdr .hdr-sub');
+        if (inSub && (evt.key === 'ArrowDown' || evt.key === 'ArrowUp')) {
+            evt.preventDefault();
+            const links = [...inSub.querySelectorAll('a')];
+            const i = links.indexOf(evt.target);
+            const next = links[i + (evt.key === 'ArrowDown' ? 1 : -1)];
+            if (next) next.focus();
+            else if (evt.key === 'ArrowUp') {
+                const own = inSub.parentElement.querySelector(':scope > .mnu-toggle');
+                if (own) own.focus();
+            }
+            return;
+        }
+        // the swatches are one radio group: the arrows move along it
+        const sw = evt.target.closest && evt.target.closest('.hdr-swatch');
+        if (sw && ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(evt.key)) {
+            evt.preventDefault();
+            const all = [...h.querySelectorAll('.hdr-swatch')];
+            const step = ['ArrowRight', 'ArrowDown'].includes(evt.key) ? 1 : -1;
+            all[(all.indexOf(sw) + step + all.length) % all.length].focus();
+        }
+    });
+
+    // ---- the layout: full, compact (the menu shows icons), collapsed (the burger) ----
+    // On a phone (< 768px) the header is collapsed. Wider, the bar is measured: when its
+    // items don't fit, the menu shows only icons; when even they don't fit - the burger.
+    const phone = window.matchMedia('(max-width: 767.98px)');
+    let fitWidth = -1;
+
+    function fit(force) {
+        const h = header();
+        const bar = h && h.querySelector('.hdr-bar');
+        if (!bar || (!force && bar.clientWidth === fitWidth)) return;
+        const over = () => bar.scrollWidth > bar.clientWidth + 1;
+        // the closed panels of the submenus are not measured (hdr-measure hides them)
+        h.classList.add('hdr-measure');
+        h.classList.remove('hdr-compact', 'hdr-collapsed');
+        if (phone.matches) {
+            h.classList.add('hdr-collapsed');
+        } else {
+            if (over()) h.classList.add('hdr-compact');
+            if (over()) h.classList.add('hdr-collapsed');
+        }
+        h.classList.remove('hdr-measure');
+        fitWidth = bar.clientWidth;
+        if (!h.classList.contains('hdr-collapsed')) setMenu(false);
+        setSub(null, false);
+    }
+
+    phone.addEventListener('change', () => fit(true));
+
+    // ---- the smart sticky header -------------------------------------------------
+    // The page scrolls in #content (styles.css: the page fills the window) or in the
+    // window: one capturing listener hears both. Down past the height of the header -
+    // it hides; up - it comes back. Small moves (< 6px) are ignored.
+    const lastTop = new WeakMap();
+    // hiding the header gives its space to the content: the scroller grows and its
+    // scrollTop may be clamped at the bottom - such moves are not the visitor's
+    let settleUntil = 0;
+
+    function scroller(target) {
+        if (target === document || target === document.scrollingElement) return document.scrollingElement;
+        if (target instanceof Element && target.matches('#content, .content-section, main')) return target;
+        return null;
+    }
+
+    function onScroll(evt) {
+        const h = header();
+        const el = h && scroller(evt.target);
+        if (!el) return;
+        // a scroller seen for the first time started at its top
+        const top = el.scrollTop, prev = lastTop.has(el) ? lastTop.get(el) : 0;
+        if (Math.abs(top - prev) < 6 && top > 0) return;
+        lastTop.set(el, top);
+        const atBottom = top + el.clientHeight >= el.scrollHeight - 2;
+        if (performance.now() < settleUntil || (atBottom && top < prev)) return;
+        let hide = top > h.offsetHeight && top > prev;
+        // not while the visitor works in the header: the panel, a popover, a search being typed
+        // (the search field gets the focus on load - autofocus - an empty one doesn't hold the header)
+        const typing = h.contains(document.activeElement) && document.activeElement.matches('input, textarea') &&
+            document.activeElement.value !== '';
+        if (hide && (h.classList.contains('menu-open') || h.querySelector('.hdr-accents:not([hidden]), .hdr-nav li.sub-open') || typing)) {
+            hide = false;
+        }
+        if (h.classList.contains('hdr-hidden') !== hide) {
+            h.classList.toggle('hdr-hidden', hide);
+            settleUntil = performance.now() + 350; // the time of the slide (styles.css)
+        }
+    }
+
+    document.addEventListener('scroll', onScroll, {capture: true, passive: true});
+
+    // the keyboard comes into a hidden header: it is shown
+    document.addEventListener('focusin', evt => {
+        const h = header();
+        if (h && h.contains(evt.target)) h.classList.remove('hdr-hidden');
+    });
+
+    // ---- start ------------------------------------------------------------------
+    function init() {
+        const h = header();
+        if (h && window.ResizeObserver) {
+            // --hdr-h: the height of the header - the space it frees when hidden;
+            // another width - the layout is measured again
+            new ResizeObserver(() => {
+                fit(false);
+                h.style.setProperty('--hdr-h', h.offsetHeight + 'px');
+            }).observe(h);
+        }
+        fit(true);
+        if (document.fonts) document.fonts.ready.then(() => fit(true));
+        // the counter of the cart pops when it changes (the cart writes it: shop.js)
+        document.querySelectorAll('.hdr-cart .shop-cart-count').forEach(badge => {
+            new MutationObserver(() => {
+                badge.classList.remove('hdr-bump');
+                void badge.offsetWidth;
+                badge.classList.add('hdr-bump');
+            }).observe(badge, {childList: true, characterData: true, subtree: true});
+        });
+        // another theme of the site: CustomChangeTheme sets body[theme] and loads its sheet
+        new MutationObserver(refreshLook).observe(document.body, {attributes: true, attributeFilter: ['theme']});
+        document.addEventListener('load', evt => {
+            if (evt.target.tagName === 'LINK') refreshLook();
+        }, true);
+        refreshLook();
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+
+    return {setScheme, setAccent, open: () => setMenu(true), close: () => setMenu(false)};
+})();
