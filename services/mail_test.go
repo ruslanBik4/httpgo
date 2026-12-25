@@ -9,17 +9,22 @@ package services
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"net/textproto"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"gopkg.in/gomail.v2"
-
-	"github.com/ruslanBik4/logs"
 )
 
 // ExampLeSendEmail  - пример отправки сообщения
-func ExampLeSendEmail(from, to string) {
+func ExampLeSendEmail(from, to string) error {
 
 	mail := Mail{
 		From:        from,
@@ -28,39 +33,118 @@ func ExampLeSendEmail(from, to string) {
 		Subject:     "massage subject text",
 		ContentType: TYPE_PLAIN_TEXT, // TYPE_PLAIN_TEXT || TYPE_HTML
 	}
-	if err := Send(context.TODO(), "mail", mail); err != nil {
-		logs.ErrorLog(err, mail)
+
+	return Send(context.TODO(), "mail", mail)
+}
+
+// smtpMessage is what the fake SMTP server received in one session
+type smtpMessage struct {
+	from, to, data string
+}
+
+// startFakeSMTP runs a minimal local SMTP server (no TLS, no AUTH) and returns its port and received messages
+func startFakeSMTP(t *testing.T) (int, <-chan smtpMessage) {
+	t.Helper()
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ln.Close() })
+
+	received := make(chan smtpMessage, 10)
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return // listener is closed
+			}
+			go serveFakeSMTP(conn, received)
+		}
+	}()
+
+	return ln.Addr().(*net.TCPAddr).Port, received
+}
+
+func serveFakeSMTP(conn net.Conn, received chan<- smtpMessage) {
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+
+	c := textproto.NewConn(conn)
+	_ = c.PrintfLine("220 localhost fake SMTP")
+
+	var msg smtpMessage
+	for {
+		line, err := c.ReadLine()
+		if err != nil {
+			return
+		}
+
+		switch cmd := strings.ToUpper(line); {
+		case strings.HasPrefix(cmd, "MAIL FROM:"):
+			msg.from = line[len("MAIL FROM:"):]
+			_ = c.PrintfLine("250 OK")
+		case strings.HasPrefix(cmd, "RCPT TO:"):
+			msg.to = line[len("RCPT TO:"):]
+			_ = c.PrintfLine("250 OK")
+		case cmd == "DATA":
+			_ = c.PrintfLine("354 go ahead")
+			data, err := c.ReadDotBytes()
+			if err != nil {
+				return
+			}
+			msg.data = string(data)
+			received <- msg
+			_ = c.PrintfLine("250 OK")
+		case cmd == "QUIT":
+			_ = c.PrintfLine("221 bye")
+			return
+		default: // EHLO, HELO, RSET, NOOP
+			_ = c.PrintfLine("250 OK")
+		}
 	}
 }
 
+// TestExampLeSendEmail needs neither cfg/mail.yml nor network: it writes a temporary config
+// that points to a local fake SMTP server.
 func TestExampLeSendEmail(t *testing.T) {
-	// tests run from services/, so point to the config one level up
-	ctx := context.WithValue(context.TODO(), "cfg_path", "../cfg/mail.yml")
-	InitServices(ctx, "mail")
-	out, _ := Connect("mail", nil)
+	port, received := startFakeSMTP(t)
+
+	t.Setenv(MAIL_PASSWORD_ENV, "") // must not override the password from the config
+	cfgPath := filepath.Join(t.TempDir(), "mail.yml")
+	cfg := fmt.Sprintf("smtp-server: 127.0.0.1\nemail: test@example.com\npassword: test\nport: %d\n", port)
+	require.NoError(t, os.WriteFile(cfgPath, []byte(cfg), 0o600))
+
+	// fresh instance, so the test does not depend on the state of the global service
+	AddService("mail", &mailService{name: "mail", out: make(chan any, 1)})
+	t.Cleanup(func() { AddService("mail", mailServ) })
+
+	InitServices(context.WithValue(context.TODO(), "cfg_path", cfgPath), "mail")
+	out, err := Connect("mail", nil)
+	require.NoError(t, err)
 	select {
 	case <-out:
 	case <-time.After(time.Second * 5):
-		t.Fatal("timeout")
+		t.Fatalf("timeout, service status: %s", Status("mail"))
 	}
+
 	tests := []struct {
-		name, from, to string
+		name, from, to, wantFrom string
 	}{
-		// TODO: Add test cases.
-		{
-			"simple",
-			"ruslan@gmail.com",
-			"gomc.official@gmail.com",
-		},
-		{
-			"simple",
-			"ruslan@gmail.com",
-			"vladi130330@ukr.net",
-		},
+		{"from message", "sender@example.com", "first@example.com", "sender@example.com"},
+		{"default from config", "", "second@example.com", "test@example.com"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ExampLeSendEmail(tt.from, tt.to)
+			require.NoError(t, ExampLeSendEmail(tt.from, tt.to))
+
+			select {
+			case msg := <-received:
+				require.Contains(t, msg.from, "<"+tt.wantFrom+">")
+				require.Contains(t, msg.to, "<"+tt.to+">")
+				require.Contains(t, msg.data, "Subject: massage subject text")
+				require.Contains(t, msg.data, "you shall no pass!")
+			case <-time.After(time.Second * 5):
+				t.Fatal("message was not delivered")
+			}
 		})
 	}
 }
