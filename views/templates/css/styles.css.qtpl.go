@@ -1672,6 +1672,7 @@ header.hdr.hdr-hidden {
 
 .hdr .hdr-nav .top-mnu-list {
     display: flex;
+    flex-direction: row; /* not the column of Bootstrap's .navbar-nav (pages that load it) */
     flex-wrap: nowrap; /* never a column: HeaderBar sees the overflow and turns compact/collapsed */
     align-items: center;
     gap: 2px;
